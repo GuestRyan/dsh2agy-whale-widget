@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "roles": [
+    {
+      "id": "default",
+      "name": "默认",
+      "pinnedAt": 1,
+      "createdAt": 0
+    },
+    {
+      "id": "whale_classic",
+      "name": "小鲸鱼",
+      "format": "png",
+      "pinnedAt": null,
+      "createdAt": 1793555682564
+    }
+  ]
+}

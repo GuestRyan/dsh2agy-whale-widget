@@ -1,0 +1,45 @@
+---
+name: whale-widget
+description: >-
+  Antigravity 小鲸鱼额度监控（dsh2agy-whale-widget V0.1.4.2）指南：零依赖独立运行、全窗口全局悬浮挂件、5小时与本周额度监控、Antigravity 6款模型按词元定价估算、今日与近7天词元统计（词元/toks单位切换）、底部三色纯数值栏与默认（原jwc）/小鲸鱼双皮肤持久化。
+---
+
+# 小鲸鱼额度监控 (`dsh2agy-whale-widget` V0.1.4.2)
+
+本插件为面向 **Google Antigravity** 的完全独立桌面增强插件（版本 `V0.1.4.2`，后两位版本号与原版仓库 `0.4.2` 同步，MIT 协议保留原作者 `MeteorNOX` 与适配者 `GuestRyan`）。与 `agy-powertools` **零依赖、完全独立**：额度直连 Antigravity Language Server RPC 与渲染层快照，词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与运行链路。所有持久化状态均独立保存在 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`。
+
+## 界面口径与默认配置
+
+1. **气泡默认文案与单位切换**：
+   - 第 1 行：`5小时 [百分比]`
+   - 第 2 行：`本周 [百分比]`
+   - 第 3 行：`今日 [x千/百万/十亿词元（默认）| K/M/B toks（可选）]`
+   - 支持在挂件菜单及控制面板工具栏一键切换 `词元（默认）` 与 `K/M/B toks`。
+2. **底部动态变色纯数值栏（不遮挡角色）**：
+   - 位于角色图标下方，仅显示三个纯数值、无文字标签：百分比随余量动态变色（`>75%` 绿、`50-75%` 蓝、`25-50%` 黄、`5-25%` 红、`0-5%` 红色缓慢闪烁），词元默认白色 `#ffffff`。
+   - 内置音效仅保留 `小黄鸭` 与 `音效1`。
+3. **双皮肤持久化（`prefs.json`）**：
+   - 默认皮肤为 **`默认`**（原 `jwc` 角色，`assets/skins/default.png`），内置次选皮肤为 **`小鲸鱼`**（原经典小鲸鱼，`assets/skins/whale_classic.png`）。
+   - 切换皮肤后自动持久化至 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`，跨重启与新开窗口自动保留。
+
+## Antigravity 6 款模型按词元（Token）定价表（USD / 百万词元，输出含思考）
+
+| 模型 | 输入 | 缓存读取 | 5分钟缓存写入 | 输出 | 备注 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Gemini 4 Carbon | $2.00 | $0.10 | - | $10.00 | 至 2026-12-01 后 $4.00 / $0.20 / $20.00 |
+| Gemini 4 Argon | $2.00 | $0.10 | - | $10.00 | 至 2026-12-01 后 $4.00 / $0.20 / $20.00 |
+| Gemini 4 Neon | $3.00 | $0.15 | - | $15.00 | 标准定价 |
+| Gemini 4 Hydrogen | $1.50 | $0.075 | - | $7.50 | 标准定价 |
+| Claude Opus 5.5 | $4.00 | $0.20 | $5.00 | $20.00 | 合作模型 |
+| Claude Sonnet 5.5 | $2.00 | $0.10 | $2.50 | $10.00 | 合作模型 |
+
+## MCP 工具
+
+- **`whale_open_widget`**：打开交互式控制面板，支持切换 `默认` / `小鲸鱼` 皮肤、切换 `词元` / `toks` 单位、开关全局悬浮显示与查看 6 款模型定价与消费估算。
+- **`whale_balance_status`**：查询脱敏后的 5小时 / 本周额度、今日及近 7 天词元消耗、分模型消费估算与当前皮肤状态。
+- **`whale_usage_ledger`**：只读查询最近 7 天 Antigravity 对话每日词元消耗明细（支持按日期与天数过滤）。
+
+## 安全与隐私规范
+
+- 所有输出均严格脱敏，绝不返回或打印任何访问 Token、CSRF Token 或环境变量密钥。
+- 本机路径统一脱敏为 `~`、`%USERPROFILE%` 或 `<AppData>`，只读扫描对话日志，不修改原文件。

@@ -1,0 +1,12 @@
+{
+  "name": "dsh2agy-whale-widget",
+  "displayName": "小鲸鱼额度监控 (Whale Widget)",
+  "version": "0.1.4.2",
+  "description": "面向 Google Antigravity 的零依赖独立桌面小鲸鱼挂件插件：全窗口全局悬浮显示、5小时与本周额度实时监控、Antigravity 6款模型按词元定价估算、今日及近7天词元统计（支持词元与toks单位切换）、底部三色纯数值状态栏以及默认（原jwc）与小鲸鱼双皮肤持久化切换。",
+  "logo": "assets/icon.png",
+  "suggestedPrompts": [
+    "查看当前 5小时与本周额度、今日词元统计与模型消费估算",
+    "打开小鲸鱼额度监控控制面板",
+    "查看最近 7 天 Antigravity 对话词元用量明细"
+  ]
+}
