@@ -1,13 +1,13 @@
 # 素材来源与许可范围（PROVENANCE）
 
-本项目的**源代码**遵循 MIT 协议（见 [`LICENSE`](LICENSE)），原始上游归属与适配变更详见 [`NOTICE.md`](NOTICE.md)。`assets/` 目录下的**美术与音频素材**（图片、动图、音效与图标）**不在 MIT 协议覆盖范围内**，均按以下声明「原样提供（as-is, no sublicense）」。
+本项目（**小江挂件** / `dsh2agy-whale-widget`）的**源代码**遵循 MIT 协议（见 [`LICENSE`](LICENSE)），原始上游归属与适配变更详见 [`NOTICE.md`](NOTICE.md)。`assets/` 目录下的**美术与音频素材**（图片、动图、音效与图标）**不在 MIT 协议覆盖范围内**，均按以下声明「原样提供（as-is, no sublicense）」。
 
 ## 一、许可范围
 
 | 范围 | 许可 |
 | :--- | :--- |
 | `lib/*.mjs`、`sidecars/**`、`dist/*.mjs`、`dist/whale-app.html`、`assets/whale-widget-core.js`、配置与文档 | **MIT**（见 [`LICENSE`](LICENSE)，保留 `Copyright (c) 2026 MeteorNOX` 与 `Copyright (c) 2026 GuestRyan`） |
-| `assets/icon.png`（插件列表图标） | **不适用 MIT（as-is, no sublicense）**：来自上游 `MeteorNOX/DeepSeek-Balance-Whale-Widget`，仅用于标识与运行本插件，不授予再许可，也不声明为原创作品。 |
+| `assets/icon.png`（插件列表图标） | **自定义 / 第三方用户素材（不适用 MIT）**：基于 `assets/skins/default.png` 缩放生成（256×256 RGBA PNG，已剥离元数据），许可与公开分发范围同 `assets/skins/default.png`。 |
 | `assets/media/**` 与 `assets/skins/whale_classic.png` | **不适用 MIT（as-is, no sublicense）**：继承自上游 `MeteorNOX/DeepSeek-Balance-Whale-Widget`（v0.4.2）内置资源（AI 工具生成、设计工具导出或内置音效与动图），仅用于运行本插件，不授予再许可，也不声明为原创作品。 |
 | `assets/skins/default.png`（`默认` 皮肤，原 `jwc` 角色） | **自定义 / 第三方用户素材（不适用 MIT）**：详见第三节公开分发提示。 |
 
@@ -17,7 +17,7 @@
 | :--- | :--- |
 | `assets/whale-widget-core.js` | 移植自上游 `MeteorNOX/DeepSeek-Balance-Whale-Widget`（v0.4.2）`assets/whale-widget.js`（MIT 源码）。 |
 | `assets/skins/whale_classic.png` | 上游经典小鲸鱼本体图像（原样提供，已剥离元数据）。 |
-| `assets/icon.png` | 上游 256×256 PNG 插件图标（原样提供，已剥离元数据）。 |
+| `assets/icon.png` | 基于 `assets/skins/default.png`（`默认` 皮肤，原 `jwc` 角色）以 `LANCZOS` 缩放为 256×256 RGBA PNG 生成，已剥离全部元数据。 |
 | `assets/media/rua.gif`、`bubble-petpet.gif`、`bubble-money1.gif` | 上游内置动图与气泡配图（原样提供）。 |
 | `assets/media/D1.mp3`、`D2.mp3`、`Ya1.mp3`、`Ya2.mp3` | 上游内置 `音效1` 与 `小黄鸭` 按压/松开音效（原样提供）。 |
 | `assets/skins/default.png`、`assets/skins/roles.json` | 预置 `默认` 皮肤（原 `jwc` 角色图像）及内置皮肤索引表。 |

@@ -1,27 +1,28 @@
-# 小鲸鱼额度监控（`dsh2agy-whale-widget` V0.1.4.2）安装与自检指南
+# 小江挂件（`dsh2agy-whale-widget` V0.2.4.2）安装与自检指南
 
 > **正式插件 ID**：`dsh2agy-whale-widget`（MCP Server 名称为 `dsh2agy-whale-widget_whale`，Sidecar ID 为 `dsh2agy-whale-widget/whale`）。请勿修改插件目录名与 `plugin.json` 中的 `name` 字段。
 
-本文档用于指导用户或 **Antigravity Agent** 在本地环境安装、校验并启用本插件。插件为 **100% 独立自包含包**（`V0.1.4.2`，基于 `MeteorNOX/DeepSeek-Balance-Whale-Widget` `0.4.2` 适配重构，后两位版本号（`4.2`）与原版仓库（`0.4.2`）保持同步），**零外部 npm 依赖，也完全独立于 `agy-powertools` 与任何外部桌面客户端**，仅需系统或 Antigravity 自带的 Node.js（v20 或 v22+）。
+本文档用于指导用户或 **Antigravity Agent** 在本地环境安装、校验并启用本插件。插件为 **100% 独立自包含包**（`V0.2.4.2`，基于 `MeteorNOX/DeepSeek-Balance-Whale-Widget` `0.4.2` 适配重构，后两位版本号（`4.2`）与原版仓库（`0.4.2`）保持同步），**零外部 npm 依赖，也完全独立于 `agy-powertools` 与任何外部桌面客户端**，仅需系统或 Antigravity 自带的 Node.js（v20 或 v22+）。
 
 ---
 
-## 一、压缩包内容清单（`dsh2agy-whale-widget-V0.1.4.2.zip`）
+## 一、压缩包内容清单（`dsh2agy-whale-widget-V0.2.4.2.zip`）
 
-解压 `dsh2agy-whale-widget-V0.1.4.2.zip` 后，根目录结构如下：
+解压 `dsh2agy-whale-widget-V0.2.4.2.zip` 后，根目录结构如下：
 
 - `INSTALL_GUIDE.md`：压缩包根目录安装与自检指南（插件目录内亦保留一份相同副本）。
 - `dsh2agy-whale-widget/`：完整自包含插件目录：
-  - `plugin.json` / `mcp_config.json`：插件元数据（`0.1.4.2`）与 MCP 启动配置（`dist/mcp-server.mjs`）。
-  - `LICENSE` / `NOTICE.md` / `PROVENANCE.md`：MIT 许可（保留 `MeteorNOX` 与 `GuestRyan`）、上游归属与素材授权说明（含公开分发前 `default.png` 原 `jwc` 皮肤版权提示）。
-  - `sidecars/whale/`：常驻 Sidecar（`sidecar.json` + `main.mjs`），负责全局窗口悬浮挂载与辅助栏页面。
+  - `plugin.json` / `mcp_config.json`：插件元数据（`0.2.4.2`）与 MCP 启动配置（`dist/mcp-server.mjs`）。
+  - `LICENSE` / `NOTICE.md` / `PROVENANCE.md`：MIT 许可（保留 `MeteorNOX` 与 `GuestRyan`）、上游归属与素材授权说明（含公开分发前 `default.png` 原 `jwc` 皮肤及衍生图标 `icon.png` 版权提示）。
+  - `sidecars/whale/`：常驻 Sidecar（`sidecar.json` + `main.mjs`，展示名 `小江挂件`），负责全局窗口悬浮挂载、辅助栏状态页面（每 30 秒自动刷新）与周重置自动续跑状态控制。
   - `dist/`：`mcp-server.mjs` 与单文件自包含 MCP App `whale-app.html`。
   - `lib/`：
     - `antigravity-quota.mjs`：直连 Antigravity Language Server RPC 与渲染层快照读取 5小时 / 本周额度。
     - `antigravity-tokens.mjs`：直接读取 Antigravity 原生 `transcript.jsonl`，统计今日及近 7 天词元消耗与模型明细，支持 `词元`（默认）与 `K/M/B toks` 切换。
     - `antigravity-pricing.mjs`：内置 Antigravity 6 款模型（Gemini 4 Carbon / Argon / Neon / Hydrogen 与 Claude Opus 5.5 / Sonnet 5.5）按词元定价表与费用估算。
-    - `global-window-host.mjs`：通过 `DevToolsActivePort` 将挂件自动挂载到 Antigravity 主窗口与各工作区窗口。
-    - `whale-client-adapter.mjs`：前端气泡文案、底部三色纯数值栏、单位切换与皮肤持久化适配脚本。
+    - `quota-auto-resume.mjs`：周额度重置状态机与近 7 天 `transcript.jsonl` 停止任务扫描、去重与冷却防抖护栏（状态持久化至 `auto-resume-state.json`）。
+    - `global-window-host.mjs`：通过 `DevToolsActivePort` 将挂件自动挂载到 Antigravity 主窗口与各工作区窗口，并在周重置时主动通知已连接页面。
+    - `whale-client-adapter.mjs`：前端气泡文案、底部三色纯数值栏、单位切换、周重置续跑页面检测与自动续跑执行脚本。
     - `whale-host.mjs`：独立本地路由宿主，所有状态持久化至 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`。
   - `rules/AGENTS.md` & `skills/whale-widget/SKILL.md`：Agent 行为规则与技能手册。
   - `assets/`：
@@ -91,6 +92,7 @@ $p = "$env:USERPROFILE\.gemini\config\plugins\dsh2agy-whale-widget"
   "lib/antigravity-quota.mjs",
   "lib/antigravity-tokens.mjs",
   "lib/antigravity-pricing.mjs",
+  "lib/quota-auto-resume.mjs",
   "lib/whale-host.mjs",
   "lib/whale-client-adapter.mjs",
   "lib/global-window-host.mjs",
@@ -107,7 +109,7 @@ $p = "$env:USERPROFILE\.gemini\config\plugins\dsh2agy-whale-widget"
 **macOS / Linux**：
 ```bash
 p="$HOME/.gemini/config/plugins/dsh2agy-whale-widget"
-for f in lib/antigravity-quota.mjs lib/antigravity-tokens.mjs lib/antigravity-pricing.mjs lib/whale-host.mjs lib/whale-client-adapter.mjs lib/global-window-host.mjs dist/mcp-server.mjs sidecars/whale/main.mjs assets/whale-widget-core.js; do
+for f in lib/antigravity-quota.mjs lib/antigravity-tokens.mjs lib/antigravity-pricing.mjs lib/quota-auto-resume.mjs lib/whale-host.mjs lib/whale-client-adapter.mjs lib/global-window-host.mjs dist/mcp-server.mjs sidecars/whale/main.mjs assets/whale-widget-core.js; do
   node --check "$p/$f" || exit 1
 done
 echo "SYNTAX_OK"
@@ -122,17 +124,17 @@ echo "SYNTAX_OK"
 
 ## 三、安装后功能与界面验收指引
 
-1. **底部动态变色纯数值栏与气泡默认文案**：
-   - 挂件自动附着于 Antigravity 窗口右下角，底部状态栏位于角色图标正下方（不遮挡角色），**仅显示 3 个纯数值，无任何文字标签**：
+1. **底部动态变色纯数值栏、30 秒自动刷新与气泡默认文案**：
+   - 挂件自动附着于 Antigravity 窗口右下角，侧栏与控制面板均展示为 **`小江挂件`**，额度与词元统计默认 **每 30 秒** 自动刷新一次；底部状态栏位于角色图标正下方（不遮挡角色），**仅显示 3 个纯数值，无任何文字标签**：
      - 5小时 / 本周剩余百分比：文字颜色随数值动态变化（`>75%` 绿、`50–75%` 蓝、`25–50%` 黄、`5–25%` 红、`0–5%` 红色缓慢闪烁）
      - 今日消耗词元：**默认白色 `#ffffff`**（默认显示如 `9.51百万词元`，切换后为大写 `9.51Mtoks`）
    - 打开气泡后，椭圆框内清晰显示 3 行且不溢出：
      - `5小时 [百分比]`
      - `本周 [百分比]`
      - `今日 [x千/百万/十亿词元（默认）| K/M/B toks（可选）]`
-2. **版本号、单位切换、音效与双皮肤持久化**：
-   - 菜单面板右上角版本显示为 **`V0.1.4.2`**。
-   - 在挂件菜单或控制面板工具栏可切换 `词元（默认）` 与 `K/M/B toks`。
+2. **版本号、单位切换、周重置续跑、音效与双皮肤持久化**：
+   - 菜单面板右上角版本显示为 **`V0.2.4.2`**。
+   - 在挂件菜单或控制面板工具栏可切换 `词元（默认）` 与 `K/M/B toks`，以及开启/关闭 `周重置续跑`（默认开启，支持在控制面板与 Sidecar 状态页点击「立即检测」）。
    - 内置音效精简为 `小黄鸭` 与 `音效1`。
    - 可在 **`默认`** 与 **`小鲸鱼`** 皮肤间切换并持久化至 `prefs.json`。
 3. **MCP 工具与定价表检查**：
@@ -153,6 +155,6 @@ echo "SYNTAX_OK"
 
 | 现象 | 排查方式 |
 | :--- | :--- |
-| 重启后窗口右下角没有悬浮小鲸鱼 | 检查 Antigravity 调试端口文件是否存在（Windows: `%APPDATA%\Antigravity\DevToolsActivePort`，macOS: `~/Library/Application Support/Antigravity/DevToolsActivePort`）；检查 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/overlay-settings.json` 中 `globalOverlay` 是否为 `true`。 |
+| 重启后窗口右下角没有悬浮小江挂件 | 检查 Antigravity 调试端口文件是否存在（Windows: `%APPDATA%\Antigravity\DevToolsActivePort`，macOS: `~/Library/Application Support/Antigravity/DevToolsActivePort`）；检查 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/overlay-settings.json` 中 `globalOverlay` 是否为 `true`。 |
 | 皮肤列表异常或切换未持久保存 | 检查 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/roles/roles.json`、`whale_classic.png` 及 `prefs.json` 读写权限；必要时重启 Sidecar。 |
 | 切换 Antigravity 工作区窗口后挂件未立即出现 | `global-window-host.mjs` 会定期轮询 `DevToolsActivePort` `/json/list`，等待数秒即可自动挂载到新窗口。 |

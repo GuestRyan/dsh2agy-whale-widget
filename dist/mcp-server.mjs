@@ -9,8 +9,8 @@ const PLUGIN_ROOT = path.resolve(__dirname, '..')
 const DEFAULT_APP_HTML = path.join(PLUGIN_ROOT, 'dist', 'whale-app.html')
 const APP_URI = 'ui://whale/app.html'
 const PROTOCOL_DEFAULT = '2025-03-26'
-const PLUGIN_VERSION = '0.1.4.2'
-const VERSION_LABEL = 'V0.1.4.2'
+const PLUGIN_VERSION = '0.2.4.2'
+const VERSION_LABEL = 'V0.2.4.2'
 
 // Never write non-frame text to stdout; route all console logging to stderr.
 const rawStdoutWrite = process.stdout.write.bind(process.stdout)
@@ -87,18 +87,20 @@ function summarizeModelPricing(pricingList = []) {
 async function handleOpenWidget(args = {}) {
   const host = await getHost()
   const refresh = args?.refresh === true
-  const [balRes, cfgRes, rolesRes] = await Promise.all([
+  const [balRes, cfgRes, rolesRes, arRes] = await Promise.all([
     host.invokeWhaleRoute({
       method: 'GET',
       url: refresh ? '/dsh-whale/balance.json?refresh=1' : '/dsh-whale/balance.json',
     }),
     host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/agy-config.json' }),
     host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/roles.json' }),
+    host.invokeWhaleRoute({ method: 'GET', url: refresh ? '/dsh-whale/auto-resume.json?refresh=1' : '/dsh-whale/auto-resume.json' }),
   ])
 
   const bal = sanitizeValue(host, parseJsonSafe(balRes.bodyText, { ok: false }))
   const cfg = sanitizeValue(host, parseJsonSafe(cfgRes.bodyText, { ok: false }))
   const rolesData = sanitizeValue(host, parseJsonSafe(rolesRes.bodyText, { ok: false, roles: [] }))
+  const autoResume = sanitizeValue(host, parseJsonSafe(arRes.bodyText, { ok: false }))
   const tokenUnit = host.getPrefs().tokenUnit
   const tokenUsage = sanitizeValue(host, host.getTodayTokenUsage({ force: refresh, unit: tokenUnit }))
 
@@ -121,6 +123,7 @@ async function handleOpenWidget(args = {}) {
     antigravityQuota: agQuota,
     globalOverlay: cfg?.overlay || null,
     overlaySettings: cfg?.settings || null,
+    autoResume,
     selectedRole,
     selectedRoleName,
     today: {
@@ -155,10 +158,15 @@ async function handleOpenWidget(args = {}) {
     ? '已在设置中暂停'
     : (ov?.connectedCount ? `已在 ${ov.connectedCount} 个 Antigravity 窗口全局悬浮` : '全局悬浮待命中（sidecar/CDP）')
 
+  const arLine = autoResume?.enabled === false
+    ? '已关闭'
+    : `已开启（待续跑 ${Number(autoResume?.pendingCount) || 0} 个，就绪 ${Number(autoResume?.eligibleCount) || 0} 个）`
+
   const summaryText = [
-    `已打开小鲸鱼额度与词元统计控制面板 (${VERSION_LABEL})。`,
+    `已打开小江挂件额度与词元统计控制面板 (${VERSION_LABEL})。`,
     `- Gemini 5小时 / 本周额度：${quotaLine}`,
     `- 全局窗口挂件：${overlayLine}`,
+    `- 周重置自动续跑：${arLine}`,
     `- 当前皮肤：${selectedRoleName} (${selectedRole})`,
     `- 词元单位：${tokenUnit === 'en' ? 'toks (英文缩写)' : '词元 (默认中文)'}`,
     `- 今日已用 (${tokenUsage.date})：${tokenUsage.todayFormatted}（${tokenUsage.todayTokens} 词元，${tokenUsage.turns} 轮，按官方 API 定价估算参考 ${formatUsd(tokenUsage.todayEstimatedCostUsd)}）`,
@@ -176,7 +184,7 @@ async function handleBalanceStatus(args = {}) {
   const host = await getHost()
   const refresh = args?.refresh === true
 
-  const [balRes, sizeRes, cfgRes, rolesRes] = await Promise.all([
+  const [balRes, sizeRes, cfgRes, rolesRes, arRes] = await Promise.all([
     host.invokeWhaleRoute({
       method: 'GET',
       url: refresh ? '/dsh-whale/balance.json?refresh=1' : '/dsh-whale/balance.json',
@@ -184,12 +192,14 @@ async function handleBalanceStatus(args = {}) {
     host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/size.json' }),
     host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/agy-config.json' }),
     host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/roles.json' }),
+    host.invokeWhaleRoute({ method: 'GET', url: refresh ? '/dsh-whale/auto-resume.json?refresh=1' : '/dsh-whale/auto-resume.json' }),
   ])
 
   const bal = sanitizeValue(host, parseJsonSafe(balRes.bodyText, { ok: false }))
   const size = sanitizeValue(host, parseJsonSafe(sizeRes.bodyText, {}))
   const cfg = sanitizeValue(host, parseJsonSafe(cfgRes.bodyText, { ok: false }))
   const rolesData = sanitizeValue(host, parseJsonSafe(rolesRes.bodyText, { ok: false, roles: [] }))
+  const autoResume = sanitizeValue(host, parseJsonSafe(arRes.bodyText, { ok: false }))
   const tokenUnit = host.getPrefs().tokenUnit
   const tokenUsage = sanitizeValue(host, host.getTodayTokenUsage({ force: refresh, unit: tokenUnit }))
 
@@ -213,6 +223,7 @@ async function handleBalanceStatus(args = {}) {
     antigravityQuota: agQuota,
     globalOverlay: cfg?.overlay || null,
     overlaySettings: cfg?.settings || null,
+    autoResume,
     selectedRole,
     selectedRoleName,
     todayEstimatedCostUsd: tokenUsage.todayEstimatedCostUsd,
@@ -252,7 +263,7 @@ async function handleBalanceStatus(args = {}) {
     (m) => `  - ${m.displayName}: ${m.formatted}（${m.turns} 轮，估算 ${formatUsd(m.estimatedCostUsd)}）`
   )
   const lines = [
-    `## Antigravity 小鲸鱼状态 (${VERSION_LABEL} | ${tokenUsage.date})`,
+    `## Antigravity 小江挂件状态 (${VERSION_LABEL} | ${tokenUsage.date})`,
     agQuota?.ok
       ? `- Gemini 5小时额度：剩余 ${g5h?.remainingPct ?? '--'}%（${g5h?.countdown ? `${g5h.countdown}后重置` : '已满额'}）`
       : `- Gemini 5小时 / 本周额度：未获取 (${agQuota?.error || '等待接口就绪'})`,
@@ -260,6 +271,7 @@ async function handleBalanceStatus(args = {}) {
       `- Gemini 本周额度：剩余 ${gwk?.remainingPct ?? '--'}%（${gwk?.countdown ? `${gwk.countdown}后重置` : '已满额'}）`,
     ] : []),
     `- 全局悬浮挂件：${cfg?.settings?.globalOverlay === false ? '已关闭' : (ov?.connectedCount ? `已在 ${ov.connectedCount} 个 Antigravity 窗口显示` : `待命中 (${ov?.error || '等待 CDP 窗口'})`)}`,
+    `- 周重置自动续跑：${autoResume?.enabled === false ? '已关闭' : `已开启（待续跑 ${Number(autoResume?.pendingCount) || 0} 个，就绪 ${Number(autoResume?.eligibleCount) || 0} 个）`}`,
     `- 当前皮肤：${selectedRoleName} (${selectedRole})`,
     `- 词元单位：${tokenUnit === 'en' ? 'toks' : '词元'}`,
     `- 今日已用：${tokenUsage.todayFormatted}（${tokenUsage.todayTokens} 词元；输入 ${tokenUsage.inputTokens} / 缓存命中 ${tokenUsage.cacheReadTokens} / 输出 ${tokenUsage.outputTokens}，共 ${tokenUsage.turns} 轮，估算参考 ${formatUsd(tokenUsage.todayEstimatedCostUsd)}）`,
@@ -358,8 +370,8 @@ async function handleHttpBridge(args = {}) {
 const TOOLS = [
   {
     name: 'whale_open_widget',
-    title: '小鲸鱼记账',
-    description: '打开 Antigravity 小鲸鱼交互挂件（Gemini 5h/周额度实时监控、今日与近 7 天 Token 统计、皮肤/音效/泡泡配置）。所有参数均可选。',
+    title: '小江挂件',
+    description: '打开 Antigravity 小江挂件（Gemini 5h/周额度每 30 秒实时监控、今日与近 7 天 Token 统计、皮肤/音效/泡泡配置）。所有参数均可选。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -374,15 +386,15 @@ const TOOLS = [
       ui: { resourceUri: APP_URI },
       'com.google.antigravity/ui': {
         entrypoints: [
-          { type: 'aux_pane', title: '小鲸鱼记账' },
-          { type: 'global', title: '小鲸鱼记账' },
+          { type: 'aux_pane', title: '小江挂件' },
+          { type: 'global', title: '小江挂件' },
         ],
       },
     },
   },
   {
     name: 'whale_balance_status',
-    title: 'Gemini 5h/周额度与小鲸鱼状态',
+    title: 'Gemini 5h/周额度与小江挂件状态',
     description: '获取脱敏后的 Antigravity Gemini 5h/周额度、全局悬浮挂件状态、当前皮肤以及今日与近 7 天 Antigravity Token 消耗摘要（绝不返回任何密钥）。',
     inputSchema: {
       type: 'object',
@@ -397,7 +409,7 @@ const TOOLS = [
   },
   {
     name: 'whale_usage_ledger',
-    title: '小鲸鱼 Token 账本查询',
+    title: '小江挂件 Token 账本查询',
     description: '只读查询最近 7 天 Antigravity 本地会话日志的每日 Token 消耗汇总。',
     inputSchema: {
       type: 'object',
@@ -506,8 +518,8 @@ async function handleRequest(req) {
           resources: [
             {
               uri: APP_URI,
-              name: '小鲸鱼额度与 Token 交互挂件',
-              description: 'Antigravity Gemini 5h/周额度监控、今日 Token 统计、皮肤与音效交互面板',
+              name: '小江挂件',
+              description: 'Antigravity Gemini 5h/周额度监控（每 30 秒自动刷新）、今日 Token 统计、皮肤与音效交互面板',
               mimeType: 'text/html;profile=mcp-app',
               _meta: { ui: { prefersBorder: false } },
             },

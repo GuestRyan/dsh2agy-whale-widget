@@ -4,22 +4,22 @@
     "main.mjs"
   ],
   "env": {
-    "AGY_WHALE_VERSION": "0.1.4.2"
+    "AGY_WHALE_VERSION": "0.2.4.2"
   },
   "restart_policy": "always",
-  "display_name": "小鲸鱼记账",
-  "description": "Antigravity 全局悬浮小鲸鱼挂件（Gemini 5h/周额度实时监控、今日 Token 用量统计与皮肤持久化）。",
+  "display_name": "小江挂件",
+  "description": "Antigravity 全局悬浮「小江挂件」（Gemini 5h/周额度每 30 秒实时监控、周重置自动续跑、今日 Token 用量统计与皮肤持久化）。",
   "has_web_ui": true,
   "agent_permissions": {
     "allows_user_interactions": false
   },
   "ui_config": {
-    "display_name": "小鲸鱼记账",
+    "display_name": "小江挂件",
     "views": [
       {
         "path": "/",
         "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
-        "title": "小鲸鱼记账"
+        "title": "小江挂件"
       }
     ]
   }

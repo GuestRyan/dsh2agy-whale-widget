@@ -2,7 +2,7 @@ import http from 'node:http'
 import { createWhaleHost } from '../../lib/whale-host.mjs'
 import { startGlobalWhaleOverlay } from '../../lib/global-window-host.mjs'
 
-const PKG_VERSION = '0.1.4.2'
+const PKG_VERSION = '0.2.4.2'
 const WEB_PORT_RAW = process.env.SIDECAR_WEB_PORT || process.env.PORT || '0'
 const WEB_TOKEN = String(process.env.SIDECAR_WEB_TOKEN || '').trim()
 
@@ -17,7 +17,7 @@ function renderSidecarHtml(port, token) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>小鲸鱼记账全局状态 V0.1.4.2</title>
+<title>小江挂件全局状态 V0.2.4.2</title>
 <style>
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
@@ -55,7 +55,7 @@ function renderSidecarHtml(port, token) {
 <body>
   <div class="card">
     <div class="title">
-      <span>Antigravity 小鲸鱼挂件 <small style="opacity:.7;font-weight:500">V0.1.4.2</small></span>
+      <span>小江挂件 <small style="opacity:.7;font-weight:500">V0.2.4.2</small></span>
       <span id="status-badge" style="font-size:11px;opacity:.8">加载中…</span>
     </div>
     <div class="grid">
@@ -86,6 +86,20 @@ function renderSidecarHtml(port, token) {
         <button class="sec" id="unit-btn">单位：词元</button>
         <button class="sec" id="refresh-btn">立即刷新</button>
         <button id="toggle-btn">切换全局悬浮显示</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title" style="margin-bottom:6px">
+      <span>周额度重置自动续跑</span>
+      <span id="ar-badge" style="font-size:11px;opacity:.8">检查中…</span>
+    </div>
+    <div class="row" style="margin-top:4px">
+      <div id="ar-info" style="font-size:12px;opacity:.85">待续跑任务：0 个</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="sec" id="ar-check-btn">立即检测</button>
+        <button id="ar-toggle-btn">周重置续跑：开启</button>
       </div>
     </div>
   </div>
@@ -151,11 +165,12 @@ function renderModels(modelsRes) {
 }
 async function loadState(force = false) {
   const qs = force ? '?refresh=1' : '';
-  const [balRes, cfgRes, rolesRes, modelsRes] = await Promise.all([
+  const [balRes, cfgRes, rolesRes, modelsRes, arRes] = await Promise.all([
     fetch(apiUrl('/dsh-whale/balance.json' + qs), { cache: 'no-store' }).then(r => r.json()),
     fetch(apiUrl('/dsh-whale/agy-config.json'), { cache: 'no-store' }).then(r => r.json()),
     fetch(apiUrl('/dsh-whale/roles.json'), { cache: 'no-store' }).then(r => r.json()).catch(() => null),
     fetch(apiUrl('/dsh-whale/api-models.json' + qs), { cache: 'no-store' }).then(r => r.json()).catch(() => null),
+    fetch(apiUrl('/dsh-whale/auto-resume.json' + (force ? '?refresh=1' : '')), { cache: 'no-store' }).then(r => r.json()).catch(() => null),
   ]);
   const q = balRes?.antigravityQuota;
   if (q && q.ok) {
@@ -181,7 +196,7 @@ async function loadState(force = false) {
   const ov = cfgRes?.overlay;
   const en = cfgRes?.settings?.globalOverlay !== false;
   window.__globalEn = en;
-  document.getElementById('toggle-btn').textContent = en ? '隐藏全局悬浮小鲸鱼' : '开启全局悬浮小鲸鱼';
+  document.getElementById('toggle-btn').textContent = en ? '隐藏全局悬浮小江挂件' : '开启全局悬浮小江挂件';
   document.getElementById('overlay-sub').textContent = en
     ? (ov?.connectedCount ? '已挂载 ' + ov.connectedCount + ' 个窗口' : '等待窗口挂载')
     : '已暂停';
@@ -189,9 +204,34 @@ async function loadState(force = false) {
     ? (ov?.connectedCount ? '全局悬浮窗口已挂载 (' + ov.connectedCount + ' 个窗口)' : '全局悬浮开启（' + (ov?.error || '等待 Antigravity 窗口') + '）')
     : '全局悬浮已暂停';
 
+  const arOn = cfgRes?.settings?.autoResumeOnWeeklyReset !== false;
+  window.__autoResumeOn = arOn;
+  document.getElementById('ar-toggle-btn').textContent = arOn ? '关闭周重置续跑' : '开启周重置续跑';
+  const arPending = Number(arRes?.pendingCount || 0);
+  const arEligible = Number(arRes?.eligibleCount || 0);
+  const lastHist = Array.isArray(arRes?.history) && arRes.history.length ? arRes.history[0] : null;
+  document.getElementById('ar-badge').textContent = arOn ? ('已开启 · 提示词「' + (arRes?.prompt || '继续') + '」') : '已关闭';
+  document.getElementById('ar-info').textContent = '待续跑任务：' + arPending + ' 个（就绪 ' + arEligible + ' 个）' + (lastHist ? ' · 最近：' + (lastHist.message || (lastHist.ok ? '已续跑' : '未成功')) : '');
+
   if (modelsRes) renderModels(modelsRes);
 }
 document.getElementById('refresh-btn').onclick = () => loadState(true);
+document.getElementById('ar-check-btn').onclick = async () => {
+  await fetch(apiUrl('/dsh-whale/auto-resume/trigger.json'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshQuota: true }),
+  });
+  await loadState(false);
+};
+document.getElementById('ar-toggle-btn').onclick = async () => {
+  await fetch(apiUrl('/dsh-whale/agy-config.json'), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ autoResumeOnWeeklyReset: !window.__autoResumeOn }),
+  });
+  await loadState(false);
+};
 document.getElementById('unit-btn').onclick = async () => {
   const next = window.__tokenUnit === 'en' ? 'zh' : 'en';
   await fetch(apiUrl('/dsh-whale/agy-config.json'), {
@@ -210,7 +250,7 @@ document.getElementById('toggle-btn').onclick = async () => {
   await loadState(false);
 };
 loadState(false);
-setInterval(() => loadState(false), 15000);
+setInterval(() => loadState(false), 30000);
 </script>
 </body>
 </html>`

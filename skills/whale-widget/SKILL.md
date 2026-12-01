@@ -1,12 +1,12 @@
 ---
 name: whale-widget
 description: >-
-  Antigravity 小鲸鱼额度监控（dsh2agy-whale-widget V0.1.4.2）指南：零依赖独立运行、全窗口全局悬浮挂件、5小时与本周额度监控、Antigravity 6款模型按词元定价估算、今日与近7天词元统计（词元/toks单位切换）、底部三色纯数值栏与默认（原jwc）/小鲸鱼双皮肤持久化。
+  Antigravity 小江挂件（dsh2agy-whale-widget V0.2.4.2）指南：零依赖独立运行、全窗口全局悬浮挂件、5小时与本周额度每 30 秒实时监控、周额度重置自动续跑（individual quota reached）、Antigravity 6款模型按词元定价估算、今日与近7天词元统计（词元/toks单位切换）、底部三色纯数值栏与默认（原jwc）/小鲸鱼双皮肤持久化。
 ---
 
-# 小鲸鱼额度监控 (`dsh2agy-whale-widget` V0.1.4.2)
+# 小江挂件 (`dsh2agy-whale-widget` V0.2.4.2)
 
-本插件为面向 **Google Antigravity** 的完全独立桌面增强插件（版本 `V0.1.4.2`，后两位版本号与原版仓库 `0.4.2` 同步，MIT 协议保留原作者 `MeteorNOX` 与适配者 `GuestRyan`）。与 `agy-powertools` **零依赖、完全独立**：额度直连 Antigravity Language Server RPC 与渲染层快照，词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与运行链路。所有持久化状态均独立保存在 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`。
+本插件（侧栏与插件展示名：**`小江挂件`**）为面向 **Google Antigravity** 的完全独立桌面增强插件（版本 `V0.2.4.2`，后两位版本号与原版仓库 `0.4.2` 同步，MIT 协议保留原作者 `MeteorNOX` 与适配者 `GuestRyan`）。与 `agy-powertools` **零依赖、完全独立**：额度直连 Antigravity Language Server RPC 与渲染层快照（默认 **每 30 秒** 自动刷新），词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与运行链路。所有持久化状态均独立保存在 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`。
 
 ## 界面口径与默认配置
 
@@ -21,6 +21,10 @@ description: >-
 3. **双皮肤持久化（`prefs.json`）**：
    - 默认皮肤为 **`默认`**（原 `jwc` 角色，`assets/skins/default.png`），内置次选皮肤为 **`小鲸鱼`**（原经典小鲸鱼，`assets/skins/whale_classic.png`）。
    - 切换皮肤后自动持久化至 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`，跨重启与新开窗口自动保留。
+4. **周额度重置自动续跑（`auto-resume-state.json`）**：
+   - 分别跟踪 `gemini.weekly` 与 `thirdParty.weekly` 重置窗口，并扫描近 7 天 `transcript.jsonl` 中因 `individual quota reached` 停止的对话。
+   - 重置后在页面空闲时优先点击错误区域原生继续/重试按钮，兜底向输入框填入提示词（默认 `'继续'`）发送；具备同事件去重、5 分钟会话冷却与单次重置最多 5 任务限制。
+   - 可在挂件 ☰ 菜单、Sidecar 状态页与 MCP 控制面板随时切换开关或点击「立即检测」。
 
 ## Antigravity 6 款模型按词元（Token）定价表（USD / 百万词元，输出含思考）
 
