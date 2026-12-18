@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "whale",
+  "title": "小江挂件",
+  "order": 30,
+  "icon": "assets/icon.png",
+  "mcp": {
+    "command": "node",
+    "args": [
+      "dist/mcp-server.mjs"
+    ],
+    "env": {}
+  },
+  "panel": {
+    "resourceUri": "ui://whale/app.html",
+    "resourceUriFallback": null,
+    "initTool": "whale_open_widget",
+    "initArgs": {},
+    "bridgeFile": "~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/native-bridge.json"
+  }
+}

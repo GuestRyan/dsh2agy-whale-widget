@@ -3,14 +3,17 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createWhaleHost } from '../lib/whale-host.mjs'
 import { startGlobalWhaleOverlay } from '../lib/global-window-host.mjs'
+import { createWidgetSnapshotCoordinator } from '../lib/widget-snapshot-coordinator.mjs'
+import { startNativeRpcBridge } from './native-rpc-bridge.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ROOT = path.resolve(__dirname, '..')
 const DEFAULT_APP_HTML = path.join(PLUGIN_ROOT, 'dist', 'whale-app.html')
 const APP_URI = 'ui://whale/app.html'
 const PROTOCOL_DEFAULT = '2025-03-26'
-const PLUGIN_VERSION = '0.2.4.2'
-const VERSION_LABEL = 'V0.2.4.2'
+const PLUGIN_VERSION = '0.3.4.3'
+const VERSION_LABEL = 'V0.3.4.3'
+const OPEN_WIDGET_TTL_MS = 10000
 
 // Never write non-frame text to stdout; route all console logging to stderr.
 const rawStdoutWrite = process.stdout.write.bind(process.stdout)
@@ -84,7 +87,7 @@ function summarizeModelPricing(pricingList = []) {
   }))
 }
 
-async function handleOpenWidget(args = {}) {
+async function buildOpenWidget(args = {}) {
   const host = await getHost()
   const refresh = args?.refresh === true
   const [balRes, cfgRes, rolesRes, arRes] = await Promise.all([
@@ -112,7 +115,14 @@ async function handleOpenWidget(args = {}) {
   const selectedRole = rolesData?.selectedRole || host.getSelectedRole()
   const roleItem = Array.isArray(rolesData?.roles) ? rolesData.roles.find((r) => r && r.id === selectedRole) : null
   const selectedRoleName = roleItem?.name || (selectedRole === 'default' ? '默认' : selectedRole)
+  const pilotDispatch = bal?.pilotDispatch && typeof bal.pilotDispatch === 'object' ? bal.pilotDispatch : null
+  const temporaryRoleId = pilotDispatch?.ok !== false && pilotDispatch?.active === true && pilotDispatch?.linkedSkinAutoSwitch !== false && selectedRole === 'default' && pilotDispatch?.overrideRoleId === 'cat_ride_jiang' ? 'cat_ride_jiang' : null
+  const temporaryRoleItem = temporaryRoleId && Array.isArray(rolesData?.roles) ? rolesData.roles.find((r) => r && r.id === temporaryRoleId) : null
+  const temporaryRoleName = temporaryRoleId ? (temporaryRoleItem?.name || temporaryRoleId) : ''
+  const effectiveRoleId = temporaryRoleId || selectedRole
+  const effectiveRoleName = temporaryRoleId ? `${temporaryRoleName}（临时）` : selectedRoleName
   const modelPricing = summarizeModelPricing(host.ANTIGRAVITY_MODEL_PRICING)
+  const models = host.buildApiModelsPayload({ byModel: tokenUsage.byModel, tokenUnit, date: tokenUsage.date }).models
 
   const structuredContent = {
     ok: true,
@@ -126,6 +136,17 @@ async function handleOpenWidget(args = {}) {
     autoResume,
     selectedRole,
     selectedRoleName,
+    effectiveRoleId,
+    effectiveRoleName,
+    temporaryRoleActive: Boolean(temporaryRoleId),
+    temporaryRoleId,
+    pilotDispatch,
+    roles: Array.isArray(rolesData?.roles) ? rolesData.roles : [],
+    models,
+    todayTokens: tokenUsage.todayTokens,
+    todayTokensFormatted: tokenUsage.todayFormatted,
+    todayTokensZh: tokenUsage.todayFormattedZh,
+    todayTokensEn: tokenUsage.todayFormattedEn,
     today: {
       date: tokenUsage.date,
       tokens: tokenUsage.todayTokens,
@@ -167,7 +188,8 @@ async function handleOpenWidget(args = {}) {
     `- Gemini 5小时 / 本周额度：${quotaLine}`,
     `- 全局窗口挂件：${overlayLine}`,
     `- 周重置自动续跑：${arLine}`,
-    `- 当前皮肤：${selectedRoleName} (${selectedRole})`,
+    `- 临时切换联动皮肤：${cfg?.settings?.linkedSkinAutoSwitch === false ? '已关闭' : '已开启'}`,
+    `- 当前皮肤：${effectiveRoleName} (${effectiveRoleId})${temporaryRoleId ? `；DSH 派单进行中，任务全部结束后恢复「${selectedRoleName}」` : ''}`,
     `- 词元单位：${tokenUnit === 'en' ? 'toks (英文缩写)' : '词元 (默认中文)'}`,
     `- 今日已用 (${tokenUsage.date})：${tokenUsage.todayFormatted}（${tokenUsage.todayTokens} 词元，${tokenUsage.turns} 轮，按官方 API 定价估算参考 ${formatUsd(tokenUsage.todayEstimatedCostUsd)}）`,
     `- 近 7 天合计：${total7Formatted}（${total7Tokens} 词元，估算参考 ${formatUsd(total7EstimatedCostUsd)}）`,
@@ -211,6 +233,12 @@ async function handleBalanceStatus(args = {}) {
   const selectedRole = rolesData?.selectedRole || host.getSelectedRole()
   const roleItem = Array.isArray(rolesData?.roles) ? rolesData.roles.find((r) => r && r.id === selectedRole) : null
   const selectedRoleName = roleItem?.name || (selectedRole === 'default' ? '默认' : selectedRole)
+  const pilotDispatch = bal?.pilotDispatch && typeof bal.pilotDispatch === 'object' ? bal.pilotDispatch : null
+  const temporaryRoleId = pilotDispatch?.ok !== false && pilotDispatch?.active === true && pilotDispatch?.linkedSkinAutoSwitch !== false && selectedRole === 'default' && pilotDispatch?.overrideRoleId === 'cat_ride_jiang' ? 'cat_ride_jiang' : null
+  const temporaryRoleItem = temporaryRoleId && Array.isArray(rolesData?.roles) ? rolesData.roles.find((r) => r && r.id === temporaryRoleId) : null
+  const temporaryRoleName = temporaryRoleId ? (temporaryRoleItem?.name || temporaryRoleId) : ''
+  const effectiveRoleId = temporaryRoleId || selectedRole
+  const effectiveRoleName = temporaryRoleId ? `${temporaryRoleName}（临时）` : selectedRoleName
   const modelPricing = summarizeModelPricing(host.ANTIGRAVITY_MODEL_PRICING)
 
   const structuredContent = {
@@ -226,6 +254,11 @@ async function handleBalanceStatus(args = {}) {
     autoResume,
     selectedRole,
     selectedRoleName,
+    effectiveRoleId,
+    effectiveRoleName,
+    temporaryRoleActive: Boolean(temporaryRoleId),
+    temporaryRoleId,
+    pilotDispatch,
     todayEstimatedCostUsd: tokenUsage.todayEstimatedCostUsd,
     byModel: tokenUsage.byModel,
     modelPricing,
@@ -272,7 +305,7 @@ async function handleBalanceStatus(args = {}) {
     ] : []),
     `- 全局悬浮挂件：${cfg?.settings?.globalOverlay === false ? '已关闭' : (ov?.connectedCount ? `已在 ${ov.connectedCount} 个 Antigravity 窗口显示` : `待命中 (${ov?.error || '等待 CDP 窗口'})`)}`,
     `- 周重置自动续跑：${autoResume?.enabled === false ? '已关闭' : `已开启（待续跑 ${Number(autoResume?.pendingCount) || 0} 个，就绪 ${Number(autoResume?.eligibleCount) || 0} 个）`}`,
-    `- 当前皮肤：${selectedRoleName} (${selectedRole})`,
+    `- 当前皮肤：${effectiveRoleName} (${effectiveRoleId})${temporaryRoleId ? `；DSH 派单进行中，任务全部结束后恢复「${selectedRoleName}」` : ''}`,
     `- 词元单位：${tokenUnit === 'en' ? 'toks' : '词元'}`,
     `- 今日已用：${tokenUsage.todayFormatted}（${tokenUsage.todayTokens} 词元；输入 ${tokenUsage.inputTokens} / 缓存命中 ${tokenUsage.cacheReadTokens} / 输出 ${tokenUsage.outputTokens}，共 ${tokenUsage.turns} 轮，估算参考 ${formatUsd(tokenUsage.todayEstimatedCostUsd)}）`,
     ...modelBreakdownLines,
@@ -349,14 +382,13 @@ async function handleUsageLedger(args = {}) {
   }
 }
 
-async function handleHttpBridge(args = {}) {
+const MUTATING_BRIDGE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+async function invokeHttpBridge(args = {}) {
   const host = await getHost()
   const method = String(args?.method || 'GET').toUpperCase()
   const url = String(args?.url || '')
   const body = args?.body == null ? '' : String(args.body)
-  if (!url.startsWith('/dsh-whale/') && !url.startsWith('/agy-whale/')) {
-    throw new Error('Bridge URL must start with /dsh-whale/ or /agy-whale/')
-  }
   const res = await host.invokeWhaleRoute({ method, url, body })
   if (!res.isBinary && res.bodyText) {
     res.bodyText = host.redactSecrets(res.bodyText)
@@ -365,6 +397,16 @@ async function handleHttpBridge(args = {}) {
     content: [{ type: 'text', text: JSON.stringify(res) }],
     structuredContent: res,
   }
+}
+
+async function handleHttpBridge(args = {}) {
+  const method = String(args?.method || 'GET').toUpperCase()
+  const url = String(args?.url || '')
+  if (!url.startsWith('/dsh-whale/') && !url.startsWith('/agy-whale/')) {
+    throw new Error('Bridge URL must start with /dsh-whale/ or /agy-whale/')
+  }
+  if (!MUTATING_BRIDGE_METHODS.has(method)) return invokeHttpBridge(args)
+  return runWidgetMutation(() => invokeHttpBridge(args))
 }
 
 const TOOLS = [
@@ -387,7 +429,7 @@ const TOOLS = [
       'com.google.antigravity/ui': {
         entrypoints: [
           { type: 'aux_pane', title: '小江挂件' },
-          { type: 'global', title: '小江挂件' },
+          ...(process.env.AGY_RESTORE_GLOBAL_MCP_UI === '1' ? [{ type: 'global', title: '小江挂件' }] : []),
         ],
       },
     },
@@ -455,9 +497,38 @@ const TOOLS = [
   },
 ]
 
+const appHtmlCache = { htmlPath: '', mtimeMs: -1, size: -1, html: '', jsonText: '', jsonBuffer: null, jsonBytes: 0 }
 function readAppHtml() {
   const htmlPath = process.env.WHALE_APP_HTML || DEFAULT_APP_HTML
-  return fs.readFileSync(htmlPath, 'utf8')
+  const stat = fs.statSync(htmlPath)
+  if (appHtmlCache.htmlPath === htmlPath && appHtmlCache.mtimeMs === stat.mtimeMs && appHtmlCache.size === stat.size) {
+    return appHtmlCache.html
+  }
+  const html = fs.readFileSync(htmlPath, 'utf8')
+  // 大页面只转义一次；每次 resources/read 直接复用已编码的 JSON 字符串，文件变化时同步重建。
+  const jsonText = JSON.stringify(html)
+  appHtmlCache.htmlPath = htmlPath
+  appHtmlCache.mtimeMs = stat.mtimeMs
+  appHtmlCache.size = stat.size
+  appHtmlCache.html = html
+  appHtmlCache.jsonText = jsonText
+  appHtmlCache.jsonBuffer = Buffer.from(jsonText, 'utf8')
+  appHtmlCache.jsonBytes = appHtmlCache.jsonBuffer.length
+  return html
+}
+
+function sendWidgetResource(id) {
+  if (id === undefined || id === null) return
+  readAppHtml()
+  const prefix = Buffer.from('{"jsonrpc":"2.0","id":' + JSON.stringify(id) + ',"result":{"contents":[{"uri":"ui://whale/app.html","mimeType":"text/html;profile=mcp-app","text":', 'utf8')
+  const suffix = Buffer.from(',"_meta":{"ui":{"prefersBorder":false}}}]}}' + (activeFraming === 'content-length' ? '' : '\n'), 'utf8')
+  if (activeFraming === 'content-length') {
+    const header = Buffer.from('Content-Length: ' + (prefix.length + appHtmlCache.jsonBytes + suffix.length) + '\r\n\r\n', 'ascii')
+    rawStdoutWrite(Buffer.concat([header, prefix, appHtmlCache.jsonBuffer, suffix], header.length + prefix.length + appHtmlCache.jsonBytes + suffix.length))
+  } else {
+    // 直接发送已编码字节，避免每次读取都重复转义、拼接和 UTF-8 转换。
+    rawStdoutWrite(Buffer.concat([prefix, appHtmlCache.jsonBuffer, suffix], prefix.length + appHtmlCache.jsonBytes + suffix.length))
+  }
 }
 
 let activeFraming = 'ndjson'
@@ -486,15 +557,47 @@ function sendError(id, code, message) {
   })
 }
 
-async function handleRequest(req) {
+// 小江挂件首屏快照：10 秒内复用同一结果；过期先返回旧值并只启动一个后台刷新。
+// 任何写操作先让旧快照和旧刷新失效，等待在途写完成后再构建，防止旧响应覆盖新配置。
+const widgetCoordinator = createWidgetSnapshotCoordinator({
+  build: (args) => buildOpenWidget(args),
+  ttlMs: OPEN_WIDGET_TTL_MS,
+  onBackgroundError: (err) => {
+    console.error('[whale-mcp] background widget refresh error:', err?.message || err)
+  },
+})
+
+function handleOpenWidget(args = {}) {
+  return widgetCoordinator.handle(args)
+}
+
+function runWidgetMutation(task) {
+  return widgetCoordinator.runMutation(task)
+}
+async function handleRequest(req, onResponse) {
   const { id, method, params } = req || {}
+  const httpReply = typeof onResponse === 'function' ? onResponse : null
+  const replyResult = (rid, result) => {
+    if (httpReply) {
+      if (rid !== undefined && rid !== null) httpReply({ jsonrpc: '2.0', id: rid, result })
+      return
+    }
+    sendResult(rid, result)
+  }
+  const replyError = (rid, code, message) => {
+    if (httpReply) {
+      if (rid !== undefined && rid !== null) httpReply({ jsonrpc: '2.0', id: rid, error: { code, message: String(message || 'Internal error') } })
+      return
+    }
+    sendError(rid, code, message)
+  }
   try {
     switch (method) {
       case 'initialize': {
         const clientProto = typeof params?.protocolVersion === 'string' && params.protocolVersion
           ? params.protocolVersion
           : PROTOCOL_DEFAULT
-        sendResult(id, {
+        replyResult(id, {
           protocolVersion: clientProto,
           capabilities: {
             tools: {},
@@ -511,10 +614,10 @@ async function handleRequest(req) {
       case 'notifications/cancelled':
         return
       case 'ping':
-        sendResult(id, {})
+        replyResult(id, {})
         return
       case 'resources/list':
-        sendResult(id, {
+        replyResult(id, {
           resources: [
             {
               uri: APP_URI,
@@ -529,24 +632,22 @@ async function handleRequest(req) {
       case 'resources/read': {
         const uri = params?.uri
         if (uri !== APP_URI) {
-          sendError(id, -32602, `Unknown resource URI: ${String(uri || '')}`)
+          replyError(id, -32602, `Unknown resource URI: ${String(uri || '')}`)
           return
         }
-        const html = readAppHtml()
-        sendResult(id, {
-          contents: [
-            {
-              uri: APP_URI,
-              mimeType: 'text/html;profile=mcp-app',
-              text: html,
-              _meta: { ui: { prefersBorder: false } },
-            },
-          ],
-        })
+        readAppHtml()
+        if (httpReply) {
+          replyResult(id, {
+            contents: [{ uri: APP_URI, mimeType: 'text/html;profile=mcp-app', text: appHtmlCache.html, _meta: { ui: { prefersBorder: false } } }],
+          })
+        } else {
+          // Keep the original stdio zero-copy byte fast path untouched.
+          sendWidgetResource(id)
+        }
         return
       }
       case 'tools/list':
-        sendResult(id, { tools: TOOLS })
+        replyResult(id, { tools: TOOLS })
         return
       case 'tools/call': {
         const name = params?.name
@@ -557,15 +658,15 @@ async function handleRequest(req) {
         else if (name === 'whale_usage_ledger') out = await handleUsageLedger(args)
         else if (name === 'whale_http_bridge') out = await handleHttpBridge(args)
         else {
-          sendError(id, -32602, `Unknown tool: ${String(name || '')}`)
+          replyError(id, -32602, `Unknown tool: ${String(name || '')}`)
           return
         }
-        sendResult(id, out)
+        replyResult(id, out)
         return
       }
       default:
         if (id !== undefined && id !== null) {
-          sendError(id, -32601, `Method not found: ${String(method || '')}`)
+          replyError(id, -32601, `Method not found: ${String(method || '')}`)
         }
     }
   } catch (err) {
@@ -573,13 +674,13 @@ async function handleRequest(req) {
       ? (await hostPromise.catch(() => null))?.redactSecrets?.(String(err?.message || err)) || String(err?.message || err)
       : String(err?.message || err)
     if (method === 'tools/call' && id !== undefined && id !== null) {
-      sendResult(id, {
+      replyResult(id, {
         isError: true,
         content: [{ type: 'text', text: safeMsg }],
       })
       return
     }
-    sendError(id, -32603, safeMsg)
+    replyError(id, -32603, safeMsg)
   }
 }
 
@@ -587,9 +688,12 @@ let rxBuffer = Buffer.alloc(0)
 let processing = Promise.resolve()
 
 function enqueueRequest(msg) {
-  processing = processing.then(() => handleRequest(msg)).catch((err) => {
+  // 直接启动每个请求；写操作的先后顺序由 runWidgetMutation 的队列保证。
+  // processing 仅跟踪所有在途 Promise，使关闭时等待已接收请求完成，不阻塞并发读取。
+  const job = handleRequest(msg).catch((err) => {
     console.error('[whale-mcp] unhandled request error:', err?.message || err)
   })
+  processing = processing.then(() => job)
 }
 
 function drainBuffer() {
@@ -658,13 +762,17 @@ process.stdin.on('data', (chunk) => {
   drainBuffer()
 })
 
-if (process.env.WHALE_NO_OVERLAY !== '1') {
-  setImmediate(() => {
-    getHost().catch((err) => {
-      console.error('[whale-mcp] overlay init error:', err?.message || err)
-    })
+setImmediate(() => {
+  // 提前载入协议 UI 并预热首份挂件快照；工具请求稍后到达时直接复用同一个在途刷新。
+  try {
+    readAppHtml()
+  } catch (err) {
+    console.error('[whale-mcp] app html preload error:', err?.message || err)
+  }
+  void handleOpenWidget({}).catch((err) => {
+    console.error('[whale-mcp] widget prewarm error:', err?.message || err)
   })
-}
+})
 
 process.stdin.on('end', () => {
   processing.finally(async () => {
@@ -691,3 +799,23 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     process.exit(0)
   })
 }
+
+// HTTP /rpc shares this exact process: same handleRequest, host, coordinator, readAppHtml/buildOpenWidget.
+// stdio keeps sendWidgetResource's zero-copy byte path; only the resident standard mode starts the bridge.
+function dispatchHttpRpc(req) {
+  return new Promise((resolve) => {
+    let settled = false
+    const respond = (message) => {
+      if (settled) return
+      settled = true
+      resolve(message)
+    }
+    Promise.resolve(handleRequest(req, respond)).then(() => {
+      if (!settled) respond({ jsonrpc: '2.0', id: req?.id ?? null, error: { code: -32603, message: 'No response generated' } })
+    }).catch((err) => {
+      if (!settled) respond({ jsonrpc: '2.0', id: req?.id ?? null, error: { code: Number.isInteger(err?.code) ? err.code : -32603, message: String(err?.message ?? err) } })
+    })
+  })
+}
+startNativeRpcBridge({ plugin: 'dsh2agy-whale-widget', dispatch: dispatchHttpRpc })
+

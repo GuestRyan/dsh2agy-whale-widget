@@ -1,18 +1,18 @@
-# 小江挂件（`dsh2agy-whale-widget` V0.2.4.2）安装与自检指南
+# 小江挂件（`dsh2agy-whale-widget` V0.3.4.3）安装与自检指南
 
 > **正式插件 ID**：`dsh2agy-whale-widget`（MCP Server 名称为 `dsh2agy-whale-widget_whale`，Sidecar ID 为 `dsh2agy-whale-widget/whale`）。请勿修改插件目录名与 `plugin.json` 中的 `name` 字段。
 
-本文档用于指导用户或 **Antigravity Agent** 在本地环境安装、校验并启用本插件。插件为 **100% 独立自包含包**（`V0.2.4.2`，基于 `MeteorNOX/DeepSeek-Balance-Whale-Widget` `0.4.2` 适配重构，后两位版本号（`4.2`）与原版仓库（`0.4.2`）保持同步），**零外部 npm 依赖，也完全独立于 `agy-powertools` 与任何外部桌面客户端**，仅需系统或 Antigravity 自带的 Node.js（v20 或 v22+）。
+本文档用于指导用户或 **Antigravity Agent** 在本地环境安装、校验并启用本插件。插件为 **100% 独立自包含包**（`V0.3.4.3`，基于 `MeteorNOX/DeepSeek-Balance-Whale-Widget` `0.4.3` 适配重构，后两位版本号（`4.3`）与原版仓库（`0.4.3`）保持同步），**零外部 npm 依赖，也完全独立于 `agy-powertools` 与任何外部桌面客户端**，仅需系统或 Antigravity 自带的 Node.js（v20 或 v22+）。
 
 ---
 
-## 一、压缩包内容清单（`dsh2agy-whale-widget-V0.2.4.2.zip`）
+## 一、压缩包内容清单（`dsh2agy-whale-widget-V0.3.4.3.zip`）
 
-解压 `dsh2agy-whale-widget-V0.2.4.2.zip` 后，根目录结构如下：
+解压 `dsh2agy-whale-widget-V0.3.4.3.zip` 后，根目录结构如下：
 
 - `INSTALL_GUIDE.md`：压缩包根目录安装与自检指南（插件目录内亦保留一份相同副本）。
 - `dsh2agy-whale-widget/`：完整自包含插件目录：
-  - `plugin.json` / `mcp_config.json`：插件元数据（`0.2.4.2`）与 MCP 启动配置（`dist/mcp-server.mjs`）。
+  - `plugin.json` / `mcp_config.json`：插件元数据（`0.3.4.3`）与 MCP 启动配置（`dist/mcp-server.mjs`）。
   - `LICENSE` / `NOTICE.md` / `PROVENANCE.md`：MIT 许可（保留 `MeteorNOX` 与 `GuestRyan`）、上游归属与素材授权说明（含公开分发前 `default.png` 原 `jwc` 皮肤及衍生图标 `icon.png` 版权提示）。
   - `sidecars/whale/`：常驻 Sidecar（`sidecar.json` + `main.mjs`，展示名 `小江挂件`），负责全局窗口悬浮挂载、辅助栏状态页面（每 30 秒自动刷新）与周重置自动续跑状态控制。
   - `dist/`：`mcp-server.mjs` 与单文件自包含 MCP App `whale-app.html`。
@@ -28,7 +28,7 @@
   - `assets/`：
     - `assets/icon.png`：插件图标。
     - `assets/whale-widget-core.js`：前端核心挂件脚本。
-    - `assets/skins/`：预置双皮肤（`default.png` 默认即原 `jwc` 角色、`whale_classic.png` 小鲸鱼、`roles.json`）。
+    - `assets/skins/`：预置皮肤 `default.png`（默认即原 `jwc` 角色）、`yo.png`（`yo` 候选皮肤）、`whale_classic.png`（小鲸鱼）、`cat_ride_jiang.png`（猫骑江）与 `roles.json`；`默认` 与 `yo` 各附五帧差分图 `<角色ID>_<帧>.png`（待机为主图，另含 `eat` / `wait` / `xd` / `grin`）。
     - `assets/media/`：内置音效（仅保留 `小黄鸭` `Ya1/Ya2.mp3` 与 `音效1` `D1/D2.mp3`）与动图（`.gif`）。
 
 ---
@@ -78,9 +78,10 @@ mkdir -p "$dst"
 cp -R "<UNPACK_DIR>/dsh2agy-whale-widget/." "$dst/"
 ```
 
-### Step 3：内置双皮肤与持久化机制
+### Step 3：内置皮肤、五帧联动与持久化机制
 
-- 首次启动时，`ensureBundledSkins()` 会非破坏性地将 `assets/skins/` 内的 **`默认`**（原 `jwc` 角色，`default.png`）与 **`小鲸鱼`**（原经典小鲸鱼，`whale_classic.png`）初始化到数据目录 `roles/` 中。
+- 首次启动时，`ensureBundledSkins()` 会非破坏性地将 `assets/skins/roles.json` 中除 `default` 外的内置角色主图（**`yo`** 的 `yo.png`、**`小鲸鱼`** 的 `whale_classic.png`、**`猫骑江`** 的 `cat_ride_jiang.png`）复制到数据目录 `roles/`，并把内置角色补齐到数据目录的 `roles.json` 索引；**`默认`**（原 `jwc` 角色）主图直接读取内置 `assets/skins/default.png`。
+- **`默认` 与 `yo` 支持五帧表情联动**：待机 `idle`（主图）、AI 思考或生成中 `eat`（吃大米）、审查确认或提问等待 `wait`（鼓嘴 `><`）、戳一下 `xd`（Q 弹 `><`）、对话完成或三连戳 `grin`（呲牙笑）。宿主通过 `/dsh-whale/image.png?frame=<帧>` 与 `/dsh-whale/role-image.png?id=<角色ID>&frame=<帧>` 提供差分图：非待机帧优先读取数据目录 `roles/<角色ID>_<帧>.png`，其次读取内置 `assets/skins/<角色ID>_<帧>.png`；缺图或帧名非法时无感回退到该角色默认主图，不产生 404。`小鲸鱼`、`猫骑江` 等无差分皮肤保持原样。
 - 切换皮肤后自动调用 `/dsh-whale/role-select.json` 写入 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`（`{ "selectedRole": "..." }`），重启 Antigravity 或新建工作区窗口后自动恢复所选皮肤。
 
 ### Step 4：语法与独立运行校验
@@ -133,10 +134,10 @@ echo "SYNTAX_OK"
      - `本周 [百分比]`
      - `今日 [x千/百万/十亿词元（默认）| K/M/B toks（可选）]`
 2. **版本号、单位切换、周重置续跑、音效与双皮肤持久化**：
-   - 菜单面板右上角版本显示为 **`V0.2.4.2`**。
+   - 菜单面板右上角版本显示为 **`V0.3.4.3`**。
    - 在挂件菜单或控制面板工具栏可切换 `词元（默认）` 与 `K/M/B toks`，以及开启/关闭 `周重置续跑`（默认开启，支持在控制面板与 Sidecar 状态页点击「立即检测」）。
    - 内置音效精简为 `小黄鸭` 与 `音效1`。
-   - 可在 **`默认`** 与 **`小鲸鱼`** 皮肤间切换并持久化至 `prefs.json`。
+   - 可在 **`默认`**、**`yo`**、**`小鲸鱼`** 与 **`猫骑江`** 皮肤间切换并持久化至 `prefs.json`；选择 `默认` 或 `yo` 时挂件随对话状态切换五帧表情，缺图时回退主图。
 3. **MCP 工具与定价表检查**：
    - 调用 `whale_balance_status`：返回脱敏后的 5小时 / 本周额度、今日及近 7 天词元用量、估算费用与当前皮肤。
    - 调用 `whale_usage_ledger`：只读返回近 7 天每日词元消耗汇总与分模型明细。

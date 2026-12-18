@@ -2,7 +2,7 @@ import http from 'node:http'
 import { createWhaleHost } from '../../lib/whale-host.mjs'
 import { startGlobalWhaleOverlay } from '../../lib/global-window-host.mjs'
 
-const PKG_VERSION = '0.2.4.2'
+const PKG_VERSION = '0.3.4.3'
 const WEB_PORT_RAW = process.env.SIDECAR_WEB_PORT || process.env.PORT || '0'
 const WEB_TOKEN = String(process.env.SIDECAR_WEB_TOKEN || '').trim()
 
@@ -17,45 +17,67 @@ function renderSidecarHtml(port, token) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>小江挂件全局状态 V0.2.4.2</title>
+<title>小江挂件全局状态 V0.3.4.3</title>
 <style>
-  :root { color-scheme: light dark; }
+  :root {
+    color-scheme: light dark;
+    --pt-bg: var(--background, var(--vscode-editor-background, #111215));
+    --pt-fg: var(--foreground, var(--vscode-editor-foreground, #eceef2));
+    --pt-card: var(--card, #17191d);
+    --pt-secondary: var(--secondary, rgba(255, 255, 255, 0.06));
+    --pt-muted: var(--muted-foreground, #94a3b8);
+    --pt-border: var(--border, rgba(255, 255, 255, 0.11));
+    --pt-primary: var(--primary, #3b82f6);
+    --pt-font-sans: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    --pt-font-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  }
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 16px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-    font-size: 13px; line-height: 1.55;
-    background: var(--vscode-editor-background, #0f172a);
-    color: var(--vscode-editor-foreground, #e2e8f0);
+    margin: 0; padding: 20px 24px;
+    font-family: var(--pt-font-sans);
+    font-size: 13px; line-height: 1.5;
+    background: var(--pt-bg);
+    color: var(--pt-fg);
   }
   .card {
-    border: 1px solid rgba(148,163,184,.25);
-    border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;
-    background: rgba(148,163,184,.08);
+    max-width: 960px; margin: 0 auto 14px;
+    border: 1px solid var(--pt-border);
+    border-radius: 12px; padding: 14px 16px;
+    background: var(--pt-card);
   }
-  .title { font-size: 15px; font-weight: 700; margin-bottom: 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-  .metric { padding: 10px 12px; border-radius: 10px; background: rgba(15,23,42,.35); border: 1px solid rgba(148,163,184,.18); }
-  .k { font-size: 11px; opacity: .75; }
-  .v { font-size: 20px; font-weight: 800; margin-top: 2px; }
-  .sub { font-size: 11px; opacity: .8; margin-top: 2px; }
-  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top: 10px; flex-wrap:wrap; }
+  .title { font-size: 14px; font-weight: 600; margin-bottom: 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .metric {
+    padding: 12px 14px; border-radius: 10px;
+    background: color-mix(in srgb, var(--pt-secondary) 45%, var(--pt-card));
+    border: 1px solid var(--pt-border);
+  }
+  .k { font-size: 12px; color: var(--pt-muted); }
+  .v { font-size: 22px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .sub { font-size: 11.5px; color: var(--pt-muted); margin-top: 3px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top: 12px; flex-wrap:wrap; }
   button {
-    cursor: pointer; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600;
-    border: 1px solid rgba(96,165,250,.45); background: rgba(37,99,235,.85); color: #fff;
+    cursor: pointer; border-radius: 8px; min-height: 30px; padding: 0 11px; font: inherit; font-size: 12px; font-weight: 500;
+    border: 1px solid color-mix(in srgb, var(--pt-primary) 42%, var(--pt-border));
+    background: color-mix(in srgb, var(--pt-primary) 16%, var(--pt-card));
+    color: var(--pt-fg);
+    transition: background-color 120ms ease, border-color 120ms ease;
   }
-  button.sec { background: transparent; color: inherit; border-color: rgba(148,163,184,.35); }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(148,163,184,.18); white-space: nowrap; }
-  th { font-size: 11px; opacity: .75; font-weight: 600; }
+  button:hover { background: color-mix(in srgb, var(--pt-primary) 24%, var(--pt-card)); border-color: var(--pt-primary); }
+  button.sec { background: var(--pt-card); color: var(--pt-fg); border-color: var(--pt-border); }
+  button.sec:hover { background: var(--pt-secondary); border-color: color-mix(in srgb, var(--pt-fg) 20%, var(--pt-border)); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--pt-border); white-space: nowrap; }
+  th { font-size: 11.5px; color: var(--pt-muted); font-weight: 500; }
+  tr:last-child td { border-bottom: none; }
   .num { font-variant-numeric: tabular-nums; }
-  .note { font-size: 11px; opacity: .72; margin-top: 8px; }
+  .note { font-size: 11px; color: var(--pt-muted); margin-top: 8px; }
 </style>
 </head>
 <body>
   <div class="card">
     <div class="title">
-      <span>小江挂件 <small style="opacity:.7;font-weight:500">V0.2.4.2</small></span>
+      <span>小江挂件 <small style="opacity:.7;font-weight:500">V0.3.4.3</small></span>
       <span id="status-badge" style="font-size:11px;opacity:.8">加载中…</span>
     </div>
     <div class="grid">
@@ -84,6 +106,7 @@ function renderSidecarHtml(port, token) {
       <div id="overlay-info" style="font-size:12px;opacity:.85">全局窗口挂件状态：检查中…</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="sec" id="unit-btn">单位：词元</button>
+        <button class="sec" id="linked-skin-btn">联动皮肤：开</button>
         <button class="sec" id="refresh-btn">立即刷新</button>
         <button id="toggle-btn">切换全局悬浮显示</button>
       </div>
@@ -165,12 +188,13 @@ function renderModels(modelsRes) {
 }
 async function loadState(force = false) {
   const qs = force ? '?refresh=1' : '';
-  const [balRes, cfgRes, rolesRes, modelsRes, arRes] = await Promise.all([
+  const [balRes, cfgRes, rolesRes, modelsRes, arRes, pilotRes] = await Promise.all([
     fetch(apiUrl('/dsh-whale/balance.json' + qs), { cache: 'no-store' }).then(r => r.json()),
     fetch(apiUrl('/dsh-whale/agy-config.json'), { cache: 'no-store' }).then(r => r.json()),
     fetch(apiUrl('/dsh-whale/roles.json'), { cache: 'no-store' }).then(r => r.json()).catch(() => null),
     fetch(apiUrl('/dsh-whale/api-models.json' + qs), { cache: 'no-store' }).then(r => r.json()).catch(() => null),
     fetch(apiUrl('/dsh-whale/auto-resume.json' + (force ? '?refresh=1' : '')), { cache: 'no-store' }).then(r => r.json()).catch(() => null),
+    fetch(apiUrl('/dsh-whale/pilot-status.json'), { cache: 'no-store' }).then(r => r.json()).catch(() => null),
   ]);
   const q = balRes?.antigravityQuota;
   if (q && q.ok) {
@@ -189,13 +213,19 @@ async function loadState(force = false) {
   document.getElementById('today-val').textContent = balRes?.todayTokensFormatted || fallbackTok;
   document.getElementById('today-sub').textContent = '原始计数 ' + Number(balRes?.todayTokens || 0).toLocaleString() + ' / 估算参考 ' + fmtUsd(balRes?.todayEstimatedCostUsd || 0);
 
-  const selId = rolesRes?.selectedRole || 'default';
+  const lk = cfgRes?.settings?.linkedSkinAutoSwitch !== false;
+  window.__linkedSkinOn = lk;
+  const selId = pilotRes?.selectedRole || rolesRes?.selectedRole || 'default';
   const roleItem = Array.isArray(rolesRes?.roles) ? rolesRes.roles.find(r => r.id === selId) : null;
-  document.getElementById('skin-val').textContent = roleItem ? roleItem.name : (selId === 'default' ? '默认' : selId);
+  const pilotActive = lk && pilotRes?.ok !== false && pilotRes?.active === true && selId === 'default' && pilotRes?.overrideRoleId === 'cat_ride_jiang';
+  const skinEl = document.getElementById('skin-val');
+  skinEl.textContent = pilotActive ? '猫骑江（临时）' : (roleItem ? roleItem.name : (selId === 'default' ? '默认' : selId));
+  skinEl.title = pilotActive ? 'DSH 派单进行中，正在临时使用「猫骑江」；全部任务结束后恢复「默认」持久皮肤' : '';
 
   const ov = cfgRes?.overlay;
   const en = cfgRes?.settings?.globalOverlay !== false;
   window.__globalEn = en;
+  document.getElementById('linked-skin-btn').textContent = lk ? '临时切换联动皮肤：开' : '临时切换联动皮肤：关';
   document.getElementById('toggle-btn').textContent = en ? '隐藏全局悬浮小江挂件' : '开启全局悬浮小江挂件';
   document.getElementById('overlay-sub').textContent = en
     ? (ov?.connectedCount ? '已挂载 ' + ov.connectedCount + ' 个窗口' : '等待窗口挂载')
@@ -238,6 +268,14 @@ document.getElementById('unit-btn').onclick = async () => {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tokenUnit: next }),
+  });
+  await loadState(false);
+};
+document.getElementById('linked-skin-btn').onclick = async () => {
+  await fetch(apiUrl('/dsh-whale/agy-config.json'), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ linkedSkinAutoSwitch: !window.__linkedSkinOn }),
   });
   await loadState(false);
 };

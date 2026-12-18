@@ -1,16 +1,16 @@
 # 第三方声明与上游归属说明（NOTICE）
 
-**小江挂件**（`dsh2agy-whale-widget`，`V0.2.4.2`）是一款面向 Google Antigravity 的完全独立插件，基于以下开源项目适配与扩展：
+**小江挂件**（`dsh2agy-whale-widget`，`V0.3.4.3`）是一款面向 Google Antigravity 的完全独立插件，基于以下开源项目适配与扩展：
 
-- **上游项目**：[MeteorNOX/DeepSeek-Balance-Whale-Widget](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)（`dsh-whale-widget` v0.4.2）
+- **上游项目**：[MeteorNOX/DeepSeek-Balance-Whale-Widget](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)（`dsh-whale-widget` v0.4.3）
 - **原作者版权**：`Copyright (c) 2026 MeteorNOX`
 - **上游协议**：MIT License（仅适用于源代码部分；图像、动图与音频素材按原样提供且不授予再许可，详见 [`PROVENANCE.md`](PROVENANCE.md)）
 - **Antigravity 适配与扩展版权**：`Copyright (c) 2026 GuestRyan`
 
 ## 版本号说明
 
-- 上游基线版本：`0.4.2`
-- Antigravity 独立发行版本：`0.2.4.2`（`V0.2.4.2`），其中后两位版本号（`4.2`）与原版仓库 DeepSeek-Balance-Whale-Widget（`0.4.2`）保持同步，代码遵循 MIT 协议并完整保留原作者 `MeteorNOX` 与适配者 `GuestRyan` 的版权声明。
+- 上游基线版本：`0.4.3`
+- Antigravity 独立发行版本：`0.3.4.3`（`V0.3.4.3`），其中后两位版本号（`4.3`）与原版仓库 DeepSeek-Balance-Whale-Widget（`0.4.3`）保持同步，代码遵循 MIT 协议并完整保留原作者 `MeteorNOX` 与适配者 `GuestRyan` 的版权声明。
 
 ## 主要独立重构与适配内容
 

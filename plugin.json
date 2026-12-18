@@ -1,7 +1,7 @@
 {
   "name": "dsh2agy-whale-widget",
   "displayName": "小江挂件",
-  "version": "0.2.4.2",
+  "version": "0.3.4.3",
   "description": "面向 Google Antigravity 的零依赖独立桌面悬浮「小江挂件」插件：全窗口全局悬浮显示、5小时与本周额度每 30 秒实时监控、周额度重置自动续跑（individual quota reached）、Antigravity 6款模型按词元定价估算、今日及近7天词元统计（支持词元与toks单位切换）、底部三色纯数值状态栏以及默认（原jwc）与小鲸鱼双皮肤持久化切换。",
   "logo": "assets/icon.png",
   "suggestedPrompts": [
