@@ -111,6 +111,38 @@ test('联动开关关闭、非默认持久皮肤或猫骑江图片缺失时不�
   assert.equal(missing.overrideRoleId, null)
 })
 
+test('GemLatch/Gemini 派发的任务不触发猫骑江，仅 agy 派发任务切换', (t) => {
+  const dir = makePilotDir(t)
+  const gemRunsFile = path.join(dir, 'gemlatch-runs.json')
+  writeJson(gemRunsFile, {
+    'prun-gem-1': { run_id: 'prun-gem-1', title: '回调联调测试', state: 'dispatched' },
+  })
+  // 1) runs.json 中登记的 GemLatch 任务：不触发
+  writeRun(dir, 'prun-gem-1', 'running')
+  // 2) 默认标题为 Gemini委派-* 的任务：不触发
+  writeJson(path.join(dir, 'runs', 'prun-gem-title.json'), { run_id: 'prun-gem-title', state: 'running', title: 'Gemini委派-20261219-221827' })
+  // 3) 显式标记 source 为 gemlatch/gemini 的任务：不触发
+  writeJson(path.join(dir, 'runs', 'prun-gem-src.json'), { run_id: 'prun-gem-src', state: 'running', source: 'gemlatch' })
+  // active-runs.json 提示同样排除 GemLatch 任务
+  writeJson(path.join(dir, 'active-runs.json'), {
+    activeCount: 3,
+    activeRunIds: ['prun-gem-1', 'prun-gem-title', 'prun-gem-src'],
+    updatedAtMs: Date.now(),
+  })
+  const onlyGem = readPilotDispatchStatus({ pilotHome: dir, gemlatchRunsFile: gemRunsFile })
+  assert.equal(onlyGem.active, false)
+  assert.equal(onlyGem.activeCount, 0)
+  assert.equal(onlyGem.overrideRoleId, null)
+
+  // 一旦存在 agy 派发的任务，立即切换为猫骑江，且计数仅包含 agy 任务
+  writeRun(dir, 'prun-agy-1', 'running')
+  const withAgy = readPilotDispatchStatus({ pilotHome: dir, gemlatchRunsFile: gemRunsFile })
+  assert.equal(withAgy.active, true)
+  assert.equal(withAgy.activeCount, 1)
+  assert.deepEqual(withAgy.activeRunIds, ['prun-agy-1'])
+  assert.equal(withAgy.overrideRoleId, 'cat_ride_jiang')
+})
+
 const ROLES = [
   { id: 'default', name: '默认', url: IMG_URL },
   { id: 'whale_classic', name: '小鲸鱼', url: '/dsh-whale/role-image.png?id=whale_classic' },
@@ -307,15 +339,15 @@ test('pilot-status 轮询仅接受最新响应，旧请求或失败响应不能�
 })
 
 test('生成签名绑定版本与完整模板，脚本可执行且同签名健康实例复用、失配先清理后重注', () => {
-  const sig = computeOverlayBuildSig({ version: '0.3.4.3' })
+  const sig = computeOverlayBuildSig({ version: '0.4.4.3' })
   assert.match(sig, /^[0-9a-f]{16}$/)
-  assert.equal(computeOverlayBuildSig({ version: '0.3.4.3' }), sig)
+  assert.equal(computeOverlayBuildSig({ version: '0.4.4.3' }), sig)
   assert.notEqual(computeOverlayBuildSig({ version: '0.2.4.3' }), sig, '模板版本变化必须改变签名')
-  const scriptA = buildGlobalOverlayClientScript({ version: '0.3.4.3', initialRoleId: 'default', bridgeToken: 'tok-a' })
-  const scriptB = buildGlobalOverlayClientScript({ version: '0.3.4.3', initialRoleId: 'whale_classic', bridgeToken: 'tok-b' })
+  const scriptA = buildGlobalOverlayClientScript({ version: '0.4.4.3', initialRoleId: 'default', bridgeToken: 'tok-a' })
+  const scriptB = buildGlobalOverlayClientScript({ version: '0.4.4.3', initialRoleId: 'whale_classic', bridgeToken: 'tok-b' })
   new vm.Script(scriptA, { filename: 'global-overlay-client.js' })
   new vm.Script(scriptB, { filename: 'global-overlay-client-b.js' })
-  assert.match(scriptA, new RegExp('const VERSION = "0\\.3\\.4\\.3";'))
+  assert.match(scriptA, new RegExp('const VERSION = "0\\.4\\.4\\.3";'))
   assert.ok(scriptA.includes('const BUILD_SIG = "' + sig + '";'))
   assert.ok(scriptB.includes('const BUILD_SIG = "' + sig + '";'), '随机令牌与首屏角色不参与签名')
   for (const marker of ['DSHW_CAT_RIDE_URL', 'dshwApplyPilotOverride', 'dshwResolveSpriteUrl', 'dshwSetSprite', 'dshwSpriteMatches', 'dshwSyncRoleButtonLabel', '__dshWhaleSyncPilot', '__dshWhaleDisablePilotOverride', '__dshWhaleReloadRoles', '/dsh-whale/pilot-status.json', '猫骑江（临时）']) {
@@ -323,12 +355,12 @@ test('生成签名绑定版本与完整模板，脚本可执行且同签名健�
   }
   assert.equal(vm.runInNewContext(scriptA, {}).status, 'waiting-body', '无 document 时应正常早退，不能有 VERSION 等未声明引用')
   const healthy = { disposed: 0 }
-  healthy.__dshWhaleOverlay = { version: '0.3.4.3', sig, bridgeToken: 'tok-a', healthy: true, dispose() { healthy.disposed += 1 } }
+  healthy.__dshWhaleOverlay = { version: '0.4.4.3', sig, bridgeToken: 'tok-a', healthy: true, dispose() { healthy.disposed += 1 } }
   assert.equal(vm.runInNewContext(scriptA, healthy).status, 'already-active')
   assert.equal(healthy.disposed, 0, '同签名、同令牌且健康时不重建第二个实例')
   for (const stale of [{ sig: '0000000000000000' }, { healthy: false }, { bridgeToken: 'stale' }, { version: '0.2.4.1' }]) {
     let disposed = 0
-    const overlay = Object.assign({ version: '0.3.4.3', sig, bridgeToken: 'tok-a', healthy: true, dispose() { disposed += 1 } }, stale)
+    const overlay = Object.assign({ version: '0.4.4.3', sig, bridgeToken: 'tok-a', healthy: true, dispose() { disposed += 1 } }, stale)
     const result = vm.runInNewContext(scriptA, { __dshWhaleOverlay: overlay })
     assert.equal(result.status, 'waiting-body')
     assert.equal(disposed, 1, '旧实例应在挂载新实例前被销毁：' + JSON.stringify(stale))

@@ -1,4 +1,4 @@
-# 小江挂件规则 (`dsh2agy-whale-widget` V0.3.4.3)
+# 小江挂件规则 (`dsh2agy-whale-widget` V0.4.4.3)
 
 - 本插件（侧栏与插件展示名：`小江挂件`）与 `agy-powertools` **零依赖、完全独立**：额度直连 Antigravity Language Server RPC 与渲染层快照（默认每 30 秒自动刷新），词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与运行链路。
 - 当用户询问 5小时额度、本周额度、周重置自动续跑状态、今日或近 7 天词元消耗，以及 Antigravity 模型按词元（Token）定价或消费估算时，优先调用 `whale_balance_status` 或 `whale_usage_ledger`。

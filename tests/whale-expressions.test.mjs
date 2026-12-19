@@ -298,3 +298,40 @@ test('yo 角色启用五帧联动并拼接到 role-image.png?id=yo，cat_ride_ji
   assert.equal(r.snapshot().active, false)
   assert.equal(r.run("dshwResolveSpriteUrl('whale_classic', '/dsh-whale/role-image.png?id=whale_classic')"), '/dsh-whale/role-image.png?id=whale_classic')
 })
+
+test('Review 修复回归：class 前缀选择器、中文按钮、排除挂件自身、同角色切帧不重建命中图、loadRoles 用 dshwSpriteMatches', () => {
+  const r = createExpressionRuntime()
+  assert.match(r.body, /'\.inline-permission-card',\s*'\.inline-card',\s*'\.ask-question',\s*'\.subagent-approve'/)
+  assert.match(r.body, /!dshwSpriteMatches\(targetUrl\)/)
+  assert.match(r.body, /!dshwSpriteMatches\(defTarget\)/)
+  assert.match(r.body, /MutationObserver/)
+
+  // 中文按钮触发 wait；挂件自身按钮忽略
+  r.state.buttons = [fixtureEl('确认', { closest: (sel) => (sel === '.dshwv-root' ? {} : null) })]
+  r.sync()
+  assert.equal(r.snapshot().frame, 'idle', '挂件自身 .dshwv-root 按钮不应触发 wait')
+
+  r.state.buttons = [fixtureEl('允许')]
+  r.sync()
+  assert.equal(r.snapshot().frame, 'wait', '中文按钮「允许」应触发 wait')
+
+  // 同角色切帧不重复调用 setupHitTest；切换到猫骑江会重建
+  r.state.buttons = []
+  r.state.hitChecks.length = 0
+  r.tap()
+  assert.equal(r.snapshot().frame, 'xd')
+  const hitCountAfterFirst = r.state.hitChecks.length
+  r.state.eats = [fixtureEl('', { 'data-testid': 'stop' })]
+  r.fireLastTimeout()
+  r.sync()
+  assert.equal(r.snapshot().frame, 'eat')
+  assert.equal(r.state.hitChecks.length, hitCountAfterFirst, '同角色切帧不应重建命中图')
+
+  r.run('dshwPilotCatActive = true; dshwSetSprite(dshwResolveSpriteUrl("default", IMG_URL), false)')
+  assert.equal(r.state.hitChecks.length, hitCountAfterFirst + 1, '切到猫骑江应重建命中图')
+  assert.equal(r.state.hitChecks.at(-1), CAT_URL)
+
+  // Turbo 权限模式按钮不应触发 wait
+  assert.doesNotMatch(r.body, /'\[data-testid\*="permission"\]'/)
+  assert.match(r.body, /'\[data-testid\*="permission-card"\]'/)
+})

@@ -34,11 +34,11 @@ test('global-window-host 检测构建签名变化，复用单实例并在需要�
       setOverlayHooks: (value) => Object.assign(hooks, value),
       evaluateAutoResume: async () => ({ resetTriggered: false, summary: { eligibleCount: 0 } }),
     }
-    overlay = startGlobalWhaleOverlay({ host, version: '0.3.4.3', role: 'mcp' })
+    overlay = startGlobalWhaleOverlay({ host, version: '0.4.4.3', role: 'mcp' })
     await overlay.ready
     await waitFor(() => fake.state.evalRecords.filter((r) => r.kind === 'inject').length === 1, '首次脚本注入未发生')
     const first = fake.state.evalRecords.find((r) => r.kind === 'inject').expression
-    const expectedSig = computeOverlayBuildSig({ version: '0.3.4.3' })
+    const expectedSig = computeOverlayBuildSig({ version: '0.4.4.3' })
     const tokenMatch = /const BRIDGE_TOKEN = "([^"]+)";/.exec(first)
     assert.ok(tokenMatch, '脚本应带有仅由宿主下发的桥接令牌')
     const token = tokenMatch[1]
@@ -55,7 +55,7 @@ test('global-window-host 检测构建签名变化，复用单实例并在需要�
     await overlay.poll()
     const checkExpr = [...fake.state.evalRecords].reverse().find((r) => r.kind === 'check').expression
     assert.ok(checkExpr.includes('globalThis.__dshWhaleOverlay.sig !== ' + JSON.stringify(expectedSig)), '轮询判断应包含构建签名比较')
-    const healthyOverlay = { version: '0.3.4.3', sig: expectedSig, bridgeToken: token, healthy: true }
+    const healthyOverlay = { version: '0.4.4.3', sig: expectedSig, bridgeToken: token, healthy: true }
     const evalCheck = (overlayValue) => vm.runInNewContext(checkExpr, { document: { readyState: 'complete', body: {} }, globalThis: { __dshWhaleOverlay: overlayValue } })
     assert.equal(evalCheck(healthyOverlay), false, '签名一致且健康时不应重复注入')
     assert.equal(evalCheck({ ...healthyOverlay, sig: '0000000000000000' }), true, '签名变化时必须重注')

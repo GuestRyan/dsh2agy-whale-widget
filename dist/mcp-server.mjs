@@ -11,8 +11,8 @@ const PLUGIN_ROOT = path.resolve(__dirname, '..')
 const DEFAULT_APP_HTML = path.join(PLUGIN_ROOT, 'dist', 'whale-app.html')
 const APP_URI = 'ui://whale/app.html'
 const PROTOCOL_DEFAULT = '2025-03-26'
-const PLUGIN_VERSION = '0.3.4.3'
-const VERSION_LABEL = 'V0.3.4.3'
+const PLUGIN_VERSION = '0.4.4.3'
+const VERSION_LABEL = 'V0.4.4.3'
 const OPEN_WIDGET_TTL_MS = 10000
 
 // Never write non-frame text to stdout; route all console logging to stderr.

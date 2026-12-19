@@ -1,18 +1,18 @@
-# 小江挂件（`dsh2agy-whale-widget` V0.3.4.3）安装与自检指南
+# 小江挂件（`dsh2agy-whale-widget` V0.4.4.3）安装与自检指南
 
 > **正式插件 ID**：`dsh2agy-whale-widget`（MCP Server 名称为 `dsh2agy-whale-widget_whale`，Sidecar ID 为 `dsh2agy-whale-widget/whale`）。请勿修改插件目录名与 `plugin.json` 中的 `name` 字段。
 
-本文档用于指导用户或 **Antigravity Agent** 在本地环境安装、校验并启用本插件。插件为 **100% 独立自包含包**（`V0.3.4.3`，基于 `MeteorNOX/DeepSeek-Balance-Whale-Widget` `0.4.3` 适配重构，后两位版本号（`4.3`）与原版仓库（`0.4.3`）保持同步），**零外部 npm 依赖，也完全独立于 `agy-powertools` 与任何外部桌面客户端**，仅需系统或 Antigravity 自带的 Node.js（v20 或 v22+）。
+本文档用于指导用户或 **Antigravity Agent** 在本地环境安装、校验并启用本插件。插件为 **100% 独立自包含包**（`V0.4.4.3`，基于 `MeteorNOX/DeepSeek-Balance-Whale-Widget` `0.4.3` 适配重构，后两位版本号（`4.3`）与原版仓库（`0.4.3`）保持同步），**零外部 npm 依赖，也完全独立于 `agy-powertools` 与任何外部桌面客户端**，仅需系统或 Antigravity 自带的 Node.js（v20 或 v22+）。
 
 ---
 
-## 一、压缩包内容清单（`dsh2agy-whale-widget-V0.3.4.3.zip`）
+## 一、压缩包内容清单（`dsh2agy-whale-widget-V0.4.4.3.zip`）
 
-解压 `dsh2agy-whale-widget-V0.3.4.3.zip` 后，根目录结构如下：
+解压 `dsh2agy-whale-widget-V0.4.4.3.zip` 后，根目录结构如下：
 
 - `INSTALL_GUIDE.md`：压缩包根目录安装与自检指南（插件目录内亦保留一份相同副本）。
 - `dsh2agy-whale-widget/`：完整自包含插件目录：
-  - `plugin.json` / `mcp_config.json`：插件元数据（`0.3.4.3`）与 MCP 启动配置（`dist/mcp-server.mjs`）。
+  - `plugin.json` / `mcp_config.json`：插件元数据（`0.4.4.3`）与 MCP 启动配置（`dist/mcp-server.mjs`）。
   - `LICENSE` / `NOTICE.md` / `PROVENANCE.md`：MIT 许可（保留 `MeteorNOX` 与 `GuestRyan`）、上游归属与素材授权说明（含公开分发前 `default.png` 原 `jwc` 皮肤及衍生图标 `icon.png` 版权提示）。
   - `sidecars/whale/`：常驻 Sidecar（`sidecar.json` + `main.mjs`，展示名 `小江挂件`），负责全局窗口悬浮挂载、辅助栏状态页面（每 30 秒自动刷新）与周重置自动续跑状态控制。
   - `dist/`：`mcp-server.mjs` 与单文件自包含 MCP App `whale-app.html`。
@@ -134,7 +134,7 @@ echo "SYNTAX_OK"
      - `本周 [百分比]`
      - `今日 [x千/百万/十亿词元（默认）| K/M/B toks（可选）]`
 2. **版本号、单位切换、周重置续跑、音效与双皮肤持久化**：
-   - 菜单面板右上角版本显示为 **`V0.3.4.3`**。
+   - 菜单面板右上角版本显示为 **`V0.4.4.3`**。
    - 在挂件菜单或控制面板工具栏可切换 `词元（默认）` 与 `K/M/B toks`，以及开启/关闭 `周重置续跑`（默认开启，支持在控制面板与 Sidecar 状态页点击「立即检测」）。
    - 内置音效精简为 `小黄鸭` 与 `音效1`。
    - 可在 **`默认`**、**`yo`**、**`小鲸鱼`** 与 **`猫骑江`** 皮肤间切换并持久化至 `prefs.json`；选择 `默认` 或 `yo` 时挂件随对话状态切换五帧表情，缺图时回退主图。
