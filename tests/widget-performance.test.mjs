@@ -264,7 +264,7 @@ class MockElement {
 }
 
 const SNAPSHOT = {
-  ok: true, version: '0.4.4.3', versionLabel: 'V0.4.4.3', mode: 'antigravity',
+  ok: true, version: '0.5.4.3', versionLabel: 'V0.5.4.3', mode: 'antigravity',
   tokenUnit: 'en', todayTokensFormatted: '1.25Mtoks', todayEstimatedCostUsd: 0.1234,
   antigravityQuota: { ok: true, gemini: { h5: { remainingPct: 72.5 }, weekly: { remainingPct: 60 } } },
   globalOverlay: { connectedCount: 2 },
@@ -456,9 +456,9 @@ test('MCP 子进程实测：预热后 whale_open_widget 热命中低于 5ms、�
   const client = new McpClient(env)
   t.after(async () => { await client.stop(); fs.rmSync(dir, { recursive: true, force: true }) })
   const init = await client.send('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'whale-perf-test', version: '1' } })
-  assert.equal(init.result.serverInfo.version, '0.4.4.3')
+  assert.equal(init.result.serverInfo.version, '0.5.4.3')
   const baseline = (await client.call('whale_open_widget', {})).structuredContent
-  assert.equal(baseline.version, '0.4.4.3')
+  assert.equal(baseline.version, '0.5.4.3')
   assert.ok(Array.isArray(baseline.roles) && baseline.roles.length >= 1)
   assert.ok(Array.isArray(baseline.models) && baseline.models.length > 0)
   assert.equal(typeof baseline.todayTokensFormatted, 'string')

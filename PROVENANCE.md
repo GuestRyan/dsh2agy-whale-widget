@@ -1,6 +1,6 @@
 # 素材来源与许可范围（PROVENANCE）
 
-本项目（**小江挂件** / `dsh2agy-whale-widget`，`V0.4.4.3`，上游基线 `0.4.3`）的**源代码**遵循 MIT 协议（见 [`LICENSE`](LICENSE)），原始上游归属与适配变更详见 [`NOTICE.md`](NOTICE.md)。`assets/` 目录下的**美术与音频素材**（图片、动图、音效与图标）**不在 MIT 协议覆盖范围内**，均按以下声明「原样提供（as-is, no sublicense）」。
+本项目（**小江挂件** / `dsh2agy-whale-widget`，`V0.5.4.3`，上游基线 `0.4.3`）的**源代码**遵循 MIT 协议（见 [`LICENSE`](LICENSE)），原始上游归属与适配变更详见 [`NOTICE.md`](NOTICE.md)。`assets/` 目录下的**美术与音频素材**（图片、动图、音效与图标）**不在 MIT 协议覆盖范围内**，均按以下声明「原样提供（as-is, no sublicense）」。
 
 ## 一、许可范围
 

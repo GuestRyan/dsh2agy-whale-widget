@@ -4,7 +4,7 @@
     "main.mjs"
   ],
   "env": {
-    "AGY_WHALE_VERSION": "0.4.4.3"
+    "AGY_WHALE_VERSION": "0.5.4.3"
   },
   "restart_policy": "always",
   "display_name": "小江挂件",

@@ -1,8 +1,8 @@
-# 小江挂件 (`dsh2agy-whale-widget` V0.4.4.3)
+# 小江挂件 (`dsh2agy-whale-widget` V0.5.4.3)
 
 面向 **Google Antigravity** 的完全独立桌面悬浮「小江挂件」插件，每 30 秒自动刷新并实时监控模型配额、周额度重置自动续跑、本地会话词元（Token）消耗与按词元定价费用估算。
 
-- **版本号**：`V0.4.4.3`（`0.4.4.3`，基于上游 [`MeteorNOX/DeepSeek-Balance-Whale-Widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) `0.4.3` 适配重构，后两位版本号（`4.3`）与原版仓库（`0.4.3`）保持同步；源码遵循 MIT 协议，原作者 `MeteorNOX` 与适配者 `GuestRyan` 版权信息完整保留，详见 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 与 [PROVENANCE.md](PROVENANCE.md)）。
+- **版本号**：`V0.5.4.3`（`0.5.4.3`，基于上游 [`MeteorNOX/DeepSeek-Balance-Whale-Widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) `0.4.3` 适配重构，后两位版本号（`4.3`）与原版仓库（`0.4.3`）保持同步；源码遵循 MIT 协议，原作者 `MeteorNOX` 与适配者 `GuestRyan` 版权信息完整保留，详见 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 与 [PROVENANCE.md](PROVENANCE.md)）。
 - **与 `agy-powertools` 的关系**：**零依赖、完全独立**。本插件的额度读取直连 Antigravity Language Server RPC 与本地渲染层状态快照，词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与任何运行链路，也不依赖任何外部桌面客户端或第三方运行时。
 
 ## 一键安装（直接复制发给 Antigravity）
@@ -10,7 +10,7 @@
 将下方整段提示词直接发送给你的 Antigravity Agent，即可全自动完成拉取、安装、自检并提示启用：
 
 ```text
-请帮我从 GitHub 仓库 https://github.com/GuestRyan/dsh2agy-whale-widget.git 安装「小江挂件」插件（dsh2agy-whale-widget V0.4.4.3）：
+请帮我从 GitHub 仓库 https://github.com/GuestRyan/dsh2agy-whale-widget.git 安装「小江挂件」插件（dsh2agy-whale-widget V0.5.4.3）：
 1. 根据当前操作系统确定插件目录（Windows：%USERPROFILE%\.gemini\config\plugins\dsh2agy-whale-widget；macOS / Linux：~/.gemini/config/plugins/dsh2agy-whale-widget）。
 2. 将仓库内容拉取或更新到上述目录（若目录已存在，先备份或保留原有配置，严禁删除个人数据目录 ~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget）。
 3. 阅读仓库内的 INSTALL_GUIDE.md，确认本地 Node.js >= v20，并对所有 .mjs / .js 核心脚本执行 node --check 语法校验。
@@ -55,7 +55,7 @@
 
 ## 目录结构
 
-- [plugin.json](plugin.json) / [mcp_config.json](mcp_config.json)：插件清单（`0.4.4.3`）与 MCP Server 启动配置
+- [plugin.json](plugin.json) / [mcp_config.json](mcp_config.json)：插件清单（`0.5.4.3`）与 MCP Server 启动配置
 - [INSTALL_GUIDE.md](INSTALL_GUIDE.md)：面向用户与 Agent 的完整安装及自检指南
 - [LICENSE](LICENSE) / [NOTICE.md](NOTICE.md) / [PROVENANCE.md](PROVENANCE.md)：MIT 协议、上游归属与素材授权范围说明
 - `assets/skins/`：预置皮肤包（`default.png` 默认、`yo.png` 候选皮肤、`whale_classic.png` 小鲸鱼、`cat_ride_jiang.png` 猫骑江、`roles.json`；五帧差分图为各角色 `<角色ID>_<帧>.png`）

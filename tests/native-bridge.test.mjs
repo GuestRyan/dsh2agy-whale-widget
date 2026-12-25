@@ -165,7 +165,7 @@ test('whale resident stdio MCP shares live coordinator/host over bearer-authenti
   assert.equal(resource.result.contents[0].text, rawHtml)
   const opened = await rpc(4, 'tools/call', { name: 'whale_open_widget', arguments: {} })
   assert.notEqual(opened.result.isError, true, JSON.stringify(opened.result).slice(0, 300))
-  assert.equal(opened.result.structuredContent?.version ?? opened.result.version, '0.4.4.3')
+  assert.equal(opened.result.structuredContent?.version ?? opened.result.version, '0.5.4.3')
 
   const exitPromise = waitForExit(child, 8000)
   child.stdin.end()

@@ -339,15 +339,15 @@ test('pilot-status 轮询仅接受最新响应，旧请求或失败响应不能�
 })
 
 test('生成签名绑定版本与完整模板，脚本可执行且同签名健康实例复用、失配先清理后重注', () => {
-  const sig = computeOverlayBuildSig({ version: '0.4.4.3' })
+  const sig = computeOverlayBuildSig({ version: '0.5.4.3' })
   assert.match(sig, /^[0-9a-f]{16}$/)
-  assert.equal(computeOverlayBuildSig({ version: '0.4.4.3' }), sig)
+  assert.equal(computeOverlayBuildSig({ version: '0.5.4.3' }), sig)
   assert.notEqual(computeOverlayBuildSig({ version: '0.2.4.3' }), sig, '模板版本变化必须改变签名')
-  const scriptA = buildGlobalOverlayClientScript({ version: '0.4.4.3', initialRoleId: 'default', bridgeToken: 'tok-a' })
-  const scriptB = buildGlobalOverlayClientScript({ version: '0.4.4.3', initialRoleId: 'whale_classic', bridgeToken: 'tok-b' })
+  const scriptA = buildGlobalOverlayClientScript({ version: '0.5.4.3', initialRoleId: 'default', bridgeToken: 'tok-a' })
+  const scriptB = buildGlobalOverlayClientScript({ version: '0.5.4.3', initialRoleId: 'whale_classic', bridgeToken: 'tok-b' })
   new vm.Script(scriptA, { filename: 'global-overlay-client.js' })
   new vm.Script(scriptB, { filename: 'global-overlay-client-b.js' })
-  assert.match(scriptA, new RegExp('const VERSION = "0\\.4\\.4\\.3";'))
+  assert.match(scriptA, new RegExp('const VERSION = "0\\.5\\.4\\.3";'))
   assert.ok(scriptA.includes('const BUILD_SIG = "' + sig + '";'))
   assert.ok(scriptB.includes('const BUILD_SIG = "' + sig + '";'), '随机令牌与首屏角色不参与签名')
   for (const marker of ['DSHW_CAT_RIDE_URL', 'dshwApplyPilotOverride', 'dshwResolveSpriteUrl', 'dshwSetSprite', 'dshwSpriteMatches', 'dshwSyncRoleButtonLabel', '__dshWhaleSyncPilot', '__dshWhaleDisablePilotOverride', '__dshWhaleReloadRoles', '/dsh-whale/pilot-status.json', '猫骑江（临时）']) {
@@ -355,12 +355,12 @@ test('生成签名绑定版本与完整模板，脚本可执行且同签名健�
   }
   assert.equal(vm.runInNewContext(scriptA, {}).status, 'waiting-body', '无 document 时应正常早退，不能有 VERSION 等未声明引用')
   const healthy = { disposed: 0 }
-  healthy.__dshWhaleOverlay = { version: '0.4.4.3', sig, bridgeToken: 'tok-a', healthy: true, dispose() { healthy.disposed += 1 } }
+  healthy.__dshWhaleOverlay = { version: '0.5.4.3', sig, bridgeToken: 'tok-a', healthy: true, dispose() { healthy.disposed += 1 } }
   assert.equal(vm.runInNewContext(scriptA, healthy).status, 'already-active')
   assert.equal(healthy.disposed, 0, '同签名、同令牌且健康时不重建第二个实例')
   for (const stale of [{ sig: '0000000000000000' }, { healthy: false }, { bridgeToken: 'stale' }, { version: '0.2.4.1' }]) {
     let disposed = 0
-    const overlay = Object.assign({ version: '0.4.4.3', sig, bridgeToken: 'tok-a', healthy: true, dispose() { disposed += 1 } }, stale)
+    const overlay = Object.assign({ version: '0.5.4.3', sig, bridgeToken: 'tok-a', healthy: true, dispose() { disposed += 1 } }, stale)
     const result = vm.runInNewContext(scriptA, { __dshWhaleOverlay: overlay })
     assert.equal(result.status, 'waiting-body')
     assert.equal(disposed, 1, '旧实例应在挂载新实例前被销毁：' + JSON.stringify(stale))

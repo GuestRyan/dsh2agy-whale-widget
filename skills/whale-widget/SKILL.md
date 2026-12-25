@@ -1,12 +1,12 @@
 ---
 name: whale-widget
 description: >-
-  Antigravity 小江挂件（dsh2agy-whale-widget V0.4.4.3）指南：零依赖独立运行、全窗口全局悬浮挂件、5小时与本周额度每 30 秒实时监控、周额度重置自动续跑（individual quota reached）、Antigravity 6款模型按词元定价估算、今日与近7天词元统计（词元/toks单位切换）、底部三色纯数值栏与默认（原jwc）/小鲸鱼双皮肤持久化。
+  Antigravity 小江挂件（dsh2agy-whale-widget V0.5.4.3）指南：零依赖独立运行、全窗口全局悬浮挂件、5小时与本周额度每 30 秒实时监控、周额度重置自动续跑（individual quota reached）、Antigravity 6款模型按词元定价估算、今日与近7天词元统计（词元/toks单位切换）、底部三色纯数值栏与默认（原jwc）/小鲸鱼双皮肤持久化。
 ---
 
-# 小江挂件 (`dsh2agy-whale-widget` V0.4.4.3)
+# 小江挂件 (`dsh2agy-whale-widget` V0.5.4.3)
 
-本插件（侧栏与插件展示名：**`小江挂件`**）为面向 **Google Antigravity** 的完全独立桌面增强插件（版本 `V0.4.4.3`，后两位版本号与原版仓库 `0.4.3` 同步，MIT 协议保留原作者 `MeteorNOX` 与适配者 `GuestRyan`）。与 `agy-powertools` **零依赖、完全独立**：额度直连 Antigravity Language Server RPC 与渲染层快照（默认 **每 30 秒** 自动刷新），词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与运行链路。所有持久化状态均独立保存在 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`。
+本插件（侧栏与插件展示名：**`小江挂件`**）为面向 **Google Antigravity** 的完全独立桌面增强插件（版本 `V0.5.4.3`，后两位版本号与原版仓库 `0.4.3` 同步，MIT 协议保留原作者 `MeteorNOX` 与适配者 `GuestRyan`）。与 `agy-powertools` **零依赖、完全独立**：额度直连 Antigravity Language Server RPC 与渲染层快照（默认 **每 30 秒** 自动刷新），词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与运行链路。所有持久化状态均独立保存在 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`。
 
 ## 界面口径与默认配置
 

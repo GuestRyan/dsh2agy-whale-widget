@@ -2,7 +2,7 @@ import http from 'node:http'
 import { createWhaleHost } from '../../lib/whale-host.mjs'
 import { startGlobalWhaleOverlay } from '../../lib/global-window-host.mjs'
 
-const PKG_VERSION = '0.4.4.3'
+const PKG_VERSION = '0.5.4.3'
 const WEB_PORT_RAW = process.env.SIDECAR_WEB_PORT || process.env.PORT || '0'
 const WEB_TOKEN = String(process.env.SIDECAR_WEB_TOKEN || '').trim()
 
@@ -17,7 +17,7 @@ function renderSidecarHtml(port, token) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>小江挂件全局状态 V0.4.4.3</title>
+<title>小江挂件全局状态 V0.5.4.3</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -77,7 +77,7 @@ function renderSidecarHtml(port, token) {
 <body>
   <div class="card">
     <div class="title">
-      <span>小江挂件 <small style="opacity:.7;font-weight:500">V0.4.4.3</small></span>
+      <span>小江挂件 <small style="opacity:.7;font-weight:500">V0.5.4.3</small></span>
       <span id="status-badge" style="font-size:11px;opacity:.8">加载中…</span>
     </div>
     <div class="grid">
