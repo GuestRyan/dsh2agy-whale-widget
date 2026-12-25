@@ -346,7 +346,7 @@
       </section>
       <div class="agy-note-card">
         <strong>内置素材说明</strong>
-        <span>皮肤采用 11 张高质量 RGBA WebP（默认 5 帧、yo 5 帧、猫骑江 1 帧）；内置音效仅保留「默认」（原音效 1），支持自定义音频裁剪、音效组与自定义气泡配图上传管理。</span>
+        <span>皮肤采用 11 张高质量 RGBA WebP（默认 5 帧、yo 5 帧、猫骑江 1 帧）；内置音效库统一编号 00–06（00 默认、01 轻戳、02 派单、03 完成、04 预警、05 提示、06 干饭），支持自定义音频裁剪、音效组与自定义气泡配图上传管理。</span>
       </div>
       <div id="root" aria-hidden="true"><div data-composer-input="true"></div></div>
     </main>
@@ -448,11 +448,8 @@
 
   function toBridgeUrl(raw) {
     var s = String(raw || '');
-    var idx = s.indexOf('/dsh-whale/');
-    if (idx >= 0) return s.slice(idx);
     var xIdx = s.indexOf('/xiaojiang/');
-    if (xIdx >= 0) return s.slice(xIdx);
-    return null;
+    return xIdx >= 0 ? s.slice(xIdx) : null;
   }
 
   async function bridgeFetch(rawUrl, init) {
@@ -482,7 +479,7 @@
     return r.json().catch(function () { return null; });
   }
 
-  // Intercept /dsh-whale/* and /xiaojiang/* fetches so embedded widget-core.js works inside the sandbox iframe.
+  // Intercept /xiaojiang/* fetches so embedded widget-core.js works inside the sandbox iframe.
   window.fetch = function (input, init) {
     var raw = typeof input === 'string' ? input : (input && input.url) || '';
     if (toBridgeUrl(raw)) return bridgeFetch(raw, init);
@@ -513,7 +510,7 @@
       btn.className = 'agy-skin-tab' + (r.id === state.selectedRole ? ' is-active' : '');
       btn.textContent = r.name;
       btn.onclick = async function () {
-        var res = await bridgeJson('/dsh-whale/role-select.json', {
+        var res = await bridgeJson('/xiaojiang/role-select.json', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: r.id }),
@@ -522,7 +519,7 @@
           state.selectedRole = res.selectedRole || r.id;
           paintRoles();
           await syncPilot(true);
-          if (typeof window.__dshWhaleReloadRoles === 'function') window.__dshWhaleReloadRoles();
+          if (typeof window.__xiaojiangReloadRoles === 'function') window.__xiaojiangReloadRoles();
           toast('已切换皮肤：' + r.name);
         }
       };
@@ -565,58 +562,59 @@
 
   function disposeLocalWidget() {
     try {
-      if (typeof window.__dshWhaleOverlay === 'object' && window.__dshWhaleOverlay && typeof window.__dshWhaleOverlay.dispose === 'function') {
-        window.__dshWhaleOverlay.dispose();
+      if (typeof window.__xiaojiangOverlay === 'object' && window.__xiaojiangOverlay && typeof window.__xiaojiangOverlay.dispose === 'function') {
+        window.__xiaojiangOverlay.dispose();
       }
-      if (Array.isArray(window.__dshwDisposeHooks)) {
-        window.__dshwDisposeHooks.forEach(function (fn) { try { fn(); } catch (_) {} });
-        window.__dshwDisposeHooks = [];
+      if (Array.isArray(window.__xjDisposeHooks)) {
+        window.__xjDisposeHooks.forEach(function (fn) { try { fn(); } catch (_) {} });
+        window.__xjDisposeHooks = [];
       }
-      if (Array.isArray(window.__dshWhaleBodyNodes)) {
-        window.__dshWhaleBodyNodes.forEach(function (n) { try { n && n.remove(); } catch (_) {} });
+      if (Array.isArray(window.__xiaojiangBodyNodes)) {
+        window.__xiaojiangBodyNodes.forEach(function (n) { try { n && n.remove(); } catch (_) {} });
       }
-      document.querySelectorAll('.dshwv-root,.dshwv-menu,style[data-dshwv-style]').forEach(function (el) { el.remove(); });
-      delete window.__dshWhaleWidget;
-      delete window.__dshWhaleRoot;
+      document.querySelectorAll('.xj-root,.xj-menu,style[data-xj-style]').forEach(function (el) { el.remove(); });
+      delete window.__xiaojiangWidget;
+      delete window.__xiaojiangRoot;
+      delete window.__xiaojiangInit;
     } catch (_) {}
   }
 
-  window.__dshBootWhaleWidget = function () {
-    if (state.globalOverlay || document.querySelector('.dshwv-root')) return Promise.resolve(false);
-    if (window.__dshwWidgetCoreLoading) return window.__dshwWidgetCoreLoading;
-    window.__dshwWidgetCoreLoading = (async function () {
+  window.__xiaojiangBootWidget = function () {
+    if (state.globalOverlay || document.querySelector('.xj-root')) return Promise.resolve(false);
+    if (window.__xjWidgetCoreLoading) return window.__xjWidgetCoreLoading;
+    window.__xjWidgetCoreLoading = (async function () {
       try {
-        var resp = await bridgeFetch('/dsh-whale/widget-core.js');
+        var resp = await bridgeFetch('/xiaojiang/widget-core.js');
         if (!resp || !resp.ok) throw new Error('widget core load failed');
         var code = await resp.text();
-        if (state.globalOverlay || document.querySelector('.dshwv-root') || !code.trim()) return false;
-        window.__DSHW_MOUNT_ANYWHERE__ = true;
-        window.__DSHW_INITIAL_ROLE_ID__ = state.selectedRole;
+        if (state.globalOverlay || document.querySelector('.xj-root') || !code.trim()) return false;
+        window.__XJ_MOUNT_ANYWHERE__ = true;
+        window.__XJ_INITIAL_ROLE_ID__ = state.selectedRole;
         var s = document.createElement('script');
-        s.dataset.dshwWidgetCore = 'true';
+        s.dataset.xjWidgetCore = 'true';
         s.textContent = code;
         (document.head || document.body).appendChild(s);
         if (s.parentNode) s.parentNode.removeChild(s);
-        if (typeof window.__dshWhaleSyncPilot === 'function') { try { await window.__dshWhaleSyncPilot(); } catch (_) {} }
-        return Boolean(document.querySelector('.dshwv-root'));
+        if (typeof window.__xiaojiangSyncPilot === 'function') { try { await window.__xiaojiangSyncPilot(); } catch (_) {} }
+        return Boolean(document.querySelector('.xj-root'));
       } catch (err) {
         toast('挂件预览加载失败');
         return false;
       } finally {
-        window.__dshwWidgetCoreLoading = null;
+        window.__xjWidgetCoreLoading = null;
       }
     })();
-    return window.__dshwWidgetCoreLoading;
+    return window.__xjWidgetCoreLoading;
   };
 
   function syncLocalWidget() {
-    window.__dshGlobalOverlayEnabled = state.globalOverlay;
+    window.__xjGlobalOverlayEnabled = state.globalOverlay;
     if (state.globalOverlay) disposeLocalWidget();
-    else window.__dshBootWhaleWidget();
+    else window.__xiaojiangBootWidget();
   }
 
   async function syncPilot() {
-    var d = await bridgeJson('/dsh-whale/pilot-status.json');
+    var d = await bridgeJson('/xiaojiang/pilot-status.json');
     if (d && d.ok) {
       state.pilotStatus = d;
       if (typeof d.linkedSkinAutoSwitch === 'boolean') state.linkedSkinAutoSwitch = d.linkedSkinAutoSwitch;
@@ -626,7 +624,7 @@
   }
 
   async function syncConfig() {
-    var d = await bridgeJson('/dsh-whale/agy-config.json');
+    var d = await bridgeJson('/xiaojiang/agy-config.json');
     if (d && d.settings) {
       state.globalOverlay = d.settings.globalOverlay !== false;
       state.linkedSkinAutoSwitch = d.settings.linkedSkinAutoSwitch !== false;
@@ -642,11 +640,11 @@
   async function syncAll(refresh) {
     var qs = refresh ? '?refresh=1' : '';
     var results = await Promise.all([
-      bridgeJson('/dsh-whale/balance.json' + qs),
-      bridgeJson('/dsh-whale/agy-config.json'),
-      bridgeJson('/dsh-whale/roles.json'),
-      bridgeJson('/dsh-whale/size.json'),
-      bridgeJson('/dsh-whale/pilot-status.json'),
+      bridgeJson('/xiaojiang/balance.json' + qs),
+      bridgeJson('/xiaojiang/agy-config.json'),
+      bridgeJson('/xiaojiang/roles.json'),
+      bridgeJson('/xiaojiang/size.json'),
+      bridgeJson('/xiaojiang/pilot-status.json'),
     ]);
     if (results[0]) paintBalance(results[0]);
     if (results[1] && results[1].settings) {
@@ -703,14 +701,14 @@
   };
   unitBtn.onclick = async function () {
     var next = state.tokenUnit === 'en' ? 'zh' : 'en';
-    await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tokenUnit: next }) });
+    await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tokenUnit: next }) });
     state.tokenUnit = next;
     await syncAll(false);
   };
   globalBtn.onclick = async function () {
     globalBtn.disabled = true;
     try {
-      var res = await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ globalOverlay: !state.globalOverlay }) });
+      var res = await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ globalOverlay: !state.globalOverlay }) });
       if (res && res.settings) state.globalOverlay = res.settings.globalOverlay !== false;
       state.connectedCount = (res && res.overlay && Number(res.overlay.connectedCount)) || 0;
       paintControls();
@@ -719,24 +717,24 @@
   };
   linkedBtn.onclick = async function () {
     var next = !state.linkedSkinAutoSwitch;
-    var res = await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ linkedSkinAutoSwitch: next }) });
+    var res = await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ linkedSkinAutoSwitch: next }) });
     state.linkedSkinAutoSwitch = res && res.settings ? res.settings.linkedSkinAutoSwitch !== false : next;
-    if (!state.linkedSkinAutoSwitch && typeof window.__dshWhaleDisablePilotOverride === 'function') window.__dshWhaleDisablePilotOverride();
+    if (!state.linkedSkinAutoSwitch && typeof window.__xiaojiangDisablePilotOverride === 'function') window.__xiaojiangDisablePilotOverride();
     await syncPilot();
     paintControls();
   };
   hairpinBtn.onclick = async function () {
     var next = !state.modelHairpin;
-    var res = await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelHairpin: next }) });
+    var res = await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelHairpin: next }) });
     state.modelHairpin = res && res.settings ? res.settings.modelHairpin !== false : next;
-    if (typeof window.__dshWhaleSetHairpinEnabled === 'function') window.__dshWhaleSetHairpinEnabled(state.modelHairpin);
+    if (typeof window.__xiaojiangSetHairpinEnabled === 'function') window.__xiaojiangSetHairpinEnabled(state.modelHairpin);
     paintControls();
   };
   cooldownInput.onchange = async function () {
     var next = normCooldown(cooldownInput.value);
-    var res = await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clickRefreshCooldownSec: next }) });
+    var res = await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clickRefreshCooldownSec: next }) });
     state.clickRefreshCooldownSec = res && res.settings ? normCooldown(res.settings.clickRefreshCooldownSec) : next;
-    if (typeof window.__dshWhaleSetClickCooldown === 'function') window.__dshWhaleSetClickCooldown(state.clickRefreshCooldownSec);
+    if (typeof window.__xiaojiangSetClickCooldown === 'function') window.__xiaojiangSetClickCooldown(state.clickRefreshCooldownSec);
     paintControls();
     toast('点击刷新冷却：' + state.clickRefreshCooldownSec + ' 秒');
   };
@@ -745,7 +743,7 @@
   };
   scaleInput.onchange = async function () {
     var next = Math.max(0.45, Math.min(2.2, Number(scaleInput.value) || 1));
-    await bridgeJson('/dsh-whale/size.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scale: next }) });
+    await bridgeJson('/xiaojiang/size.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scale: next }) });
     state.scale = next;
     paintControls();
     toast('已保存大小：' + next.toFixed(2) + '×');

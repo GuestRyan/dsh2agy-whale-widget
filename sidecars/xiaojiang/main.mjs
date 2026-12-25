@@ -1,7 +1,7 @@
 import http from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { createWhaleHost, PLUGIN_VERSION } from '../../lib/whale-host.mjs'
-import { startGlobalWhaleOverlay } from '../../lib/global-window-host.mjs'
+import { createXiaojiangHost, PLUGIN_VERSION } from '../../lib/xiaojiang-host.mjs'
+import { startGlobalXiaojiangOverlay } from '../../lib/xiaojiang-overlay-host.mjs'
 
 let host = null
 let overlay = null
@@ -17,7 +17,7 @@ function authorized(req, url, token) {
 
 async function main() {
   const token = randomBytes(24).toString('base64url')
-  host = await createWhaleHost()
+  host = await createXiaojiangHost()
 
   server = http.createServer(async (req, res) => {
     try {
@@ -43,14 +43,14 @@ async function main() {
         res.end(JSON.stringify({ ok: true, version: PLUGIN_VERSION, overlay: overlay?.getStatus?.() || null }))
         return
       }
-      if (!parsed.pathname.startsWith('/xiaojiang/') && !parsed.pathname.startsWith('/dsh-whale/') && !parsed.pathname.startsWith('/agy-whale/')) {
+      if (!parsed.pathname.startsWith('/xiaojiang/')) {
         res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' })
         res.end('{"ok":false,"error":"Not found"}')
         return
       }
       const chunks = []
       for await (const ch of req) chunks.push(ch)
-      const payload = await host.invokeWhaleRoute({
+      const payload = await host.invokeRoute({
         method: req.method || 'GET',
         url: parsed.pathname + parsed.search,
         body: Buffer.concat(chunks),
@@ -66,7 +66,7 @@ async function main() {
   })
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  overlay = startGlobalWhaleOverlay({ host, version: PLUGIN_VERSION, role: 'sidecar' })
+  overlay = startGlobalXiaojiangOverlay({ host, version: PLUGIN_VERSION, role: 'sidecar' })
 }
 
 async function shutdown() {
