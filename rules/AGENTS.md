@@ -1,10 +1,8 @@
-# 小江挂件规则 (`dsh2agy-whale-widget` V0.5.4.3)
+# 小江挂件规则 (`dsh2agy-xiaojiang` `1.0.0`)
 
-- 本插件（侧栏与插件展示名：`小江挂件`）与 `agy-powertools` **零依赖、完全独立**：额度直连 Antigravity Language Server RPC 与渲染层快照（默认每 30 秒自动刷新；点击挂件角色或底部状态栏触发官方强刷接口，默认 `15s` 冷却且支持 `0–300s` 可配置），词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与运行链路。
-- 当用户询问 5小时额度、本周额度、周重置自动续跑状态、今日或近 7 天词元消耗，以及 Antigravity 模型按词元（Token）定价或消费估算时，优先调用 `whale_balance_status` 或 `whale_usage_ledger`。
-- 当用户希望打开控制面板、切换全局悬浮显示、开关 `周重置续跑`、开关 `Gemini 模型发夹`、切换 `词元` / `toks` 单位、切换皮肤（`默认`、`yo` 与 `猫骑江`）或修改气泡与音效设置时，调用 `whale_open_widget`。当角色为 `默认` 且 `agy-dsh-pilot` 有活跃 DSH 派发任务时，挂件会自动临时切换为 `猫骑江` 皮肤，任务结束后自动恢复 `默认`。旧版 `whale_classic`（小鲸鱼）皮肤已彻底移除。
-- 挂件显示严格遵守以下布局与文案规范：
-  - 气泡内容：`5小时 [百分比]` / `本周 [百分比]` / `今日 [x千/百万/十亿词元（默认）| K/M/B toks（可选）]`。
-  - 底部状态栏（位于角色下方）：使用离线内嵌 Google Sans Flex 字体且 5小时额度加粗区分；仅显示 5小时、本周、今日词元三个纯数值，无文字标签；百分比文字按阈值动态变色（`>75%` 绿、`50-75%` 蓝、`25-50%` 黄、`5-25%` 红、`0-5%` 红色缓慢闪烁），词元默认白色 `#ffffff`。设置菜单与弹窗跟随 Antigravity 明暗主题。已移除小鲸鱼记账及 `攒钱`/`摸头` 内置图；周额度重置自动续跑已剥离至 `dsh2agy-native-panels`「神奇功能」栏。
-  - 内置音效仅保留 `小黄鸭` 与 `音效1`。
-- 所有持久化状态均保存在 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`（皮肤选择持久化于 `prefs.json`），严禁读取、打印或回显任何敏感 Token、CSRF 凭据或环境变量密钥，亦严禁手动破坏性修改该目录下的配置文件。
+- 本插件可脱离 `dsh2agy-native-panels` 独立运行：额度直连 Antigravity Language Server RPC 与渲染层快照（点击强刷默认 `15s` 冷却，`0–300s` 可配置），词元统计读取原生 `transcript.jsonl` 当日记录，不包含 7 天账本、定价估算或自动续跑。
+- 查询 5 小时额度、本周额度或今日词元时调用 `xiaojiang_balance_status`；打开设置页或修改挂件开关时调用 `xiaojiang_open_widget`。
+- 联动皮肤「猫骑江」仅通过 `dsh2agy-native-panels` 的 `/api/events/onPilotDispatch` 事件总线触发（无原生面板时默认保持持久皮肤）。
+- 内置音效仅保留 `默认`（原 `音效1`），支持用户自定义上传音效与自定义气泡文案/图片；内置皮肤使用 11 张 RGBA WebP。
+- 严格遵循 TCB 版本规则：Agent 只能自行递增最后一位 `patch`，`minor` 与 `major` 变更必须经用户批准。
+- 严禁读取、打印或回显任何 CSRF 凭据、会话令牌或环境变量密钥。

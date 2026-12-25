@@ -1,88 +1,51 @@
-# 小江挂件 (`dsh2agy-whale-widget` V0.5.4.3)
+# dsh2agy-xiaojiang（小江挂件 `v1.0.0`）
 
-面向 **Google Antigravity** 的完全独立桌面悬浮「小江挂件」插件，每 30 秒自动刷新并实时监控模型配额、周额度重置自动续跑、本地会话词元（Token）消耗与按词元定价费用估算。
+面向 Google Antigravity 的零第三方依赖桌面悬浮挂件。本版本由旧版 `dsh2agy-whale-widget` 原地彻底重写而来，移除了上游脚本补丁层、记账定价表、自动续跑后台与旧版静态页面，只保留挂件核心体验与可自定义能力，同时支持**不安装原生面板也能独立运行**。
 
-- **版本号**：`V0.5.4.3`（`0.5.4.3`，基于上游 [`MeteorNOX/DeepSeek-Balance-Whale-Widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) `0.4.3` 适配重构，后两位版本号（`4.3`）与原版仓库（`0.4.3`）保持同步；源码遵循 MIT 协议，原作者 `MeteorNOX` 与适配者 `GuestRyan` 版权信息完整保留，详见 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 与 [PROVENANCE.md](PROVENANCE.md)）。
-- **与 `agy-powertools` 的关系**：**零依赖、完全独立**。本插件的额度读取直连 Antigravity Language Server RPC 与本地渲染层状态快照，词元统计直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与任何运行链路，也不依赖任何外部桌面客户端或第三方运行时。
+署名：`GuestRyan`
 
-## 一键安装（直接复制发给 Antigravity）
+## 核心功能
 
-将下方整段提示词直接发送给你的 Antigravity Agent，即可全自动完成拉取、安装、自检并提示启用：
+1. **额度与今日词元监控**：每 30 秒刷新 5 小时剩余额度、本周剩余额度与今日词元总量（支持「词元」与「`K/M/B toks`」切换）。底部三色状态条内嵌离线 Google Sans Flex 字体与 `tabular-nums`，5 小时额度加粗显示（`800`），百分比按阈值变色（`>75%` 绿、`50–75%` 蓝、`25–50%` 黄、`5–25%` 红、`0–5%` 红色缓慢闪烁），词元保持白色 `#ffffff`。
+2. **点击强刷与冷却控制**：点击角色本体或底部状态条可调用 Antigravity 官方 `RetrieveUserQuotaSummary(forceRefresh: true)` 强刷额度，默认 `15s` 冷却（支持 `0–300s` 配置）。
+3. **五帧互动与 Gemini 元素发夹**：`默认` 与 `yo` 皮肤内置 `idle`/`eat`/`wait`/`xd`/`grin` 五帧 WebP 表情联动（`q=92` + 无损透明通道，总计约 1.0 MB）；支持按当前模型渲染 Gemini 元素 BB 发夹（`H`/`He`/`C`/`Ne`/`Ar`），并区分 Orchestrator 规划期与执行期模型。
+4. **猫骑江联动皮肤**：通过 `dsh2agy-native-panels` 暴露的 `/api/events/onPilotDispatch` 事件总线接收派单状态（未安装原生面板时安静保持 `default` 皮肤，不再扫描其他插件内部目录）。
+5. **音效与气泡自定义**：内置音效仅保留原 `音效1` 并改名为 `默认`（`default-press.mp3` / `default-release.mp3`），支持上传、切换和删除自定义音效（WAV/MP3/OGG）。内置气泡图为空，支持自定义气泡文案与上传自定义图片。
+6. **主题跟随与轻量设置页**：挂件右键菜单、弹窗与托管设置页均自动跟随 Antigravity 明暗主题；设置页 `dist/xiaojiang-app.html` 改为原生轻量 `postMessage` JSON-RPC 2.0 桥接并遵循 `TCB_Style_S1` 规范，体积控制在 `30 KB` 以内。
 
-```text
-请帮我从 GitHub 仓库 https://github.com/GuestRyan/dsh2agy-whale-widget.git 安装「小江挂件」插件（dsh2agy-whale-widget V0.5.4.3）：
-1. 根据当前操作系统确定插件目录（Windows：%USERPROFILE%\.gemini\config\plugins\dsh2agy-whale-widget；macOS / Linux：~/.gemini/config/plugins/dsh2agy-whale-widget）。
-2. 将仓库内容拉取或更新到上述目录（若目录已存在，先备份或保留原有配置，严禁删除个人数据目录 ~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget）。
-3. 阅读仓库内的 INSTALL_GUIDE.md，确认本地 Node.js >= v20，并对所有 .mjs / .js 核心脚本执行 node --check 语法校验。
-4. 检查 ~/.gemini/config/config.json，确保未将 dsh2agy-whale-widget 设为 disabled（enabled !== false）。
-5. 完成安装与校验后汇报结果，并提醒我重启 Antigravity 使全局悬浮挂件、Sidecar 与 MCP 控制面板生效。
-```
+## 数据与迁移
 
-## 核心特性
-
-1. **全窗口全局悬浮小江挂件与底部三色纯数值栏（每 30 秒自动刷新，点击调用官方接口强刷）**
-   - 通过内置常驻 Sidecar（`sidecars/whale/`，后台守护无独立侧边栏视图）与 `DevToolsActivePort` 自动挂载到 Antigravity 主窗口与各工作区窗口右下角，每 30 秒自动刷新一次额度与词元消耗；点击挂件角色或底部状态栏会通过官方 `cloudCodeService.retrieveUserQuotaSummary(true)`（回退直调 Language Server `RetrieveUserQuotaSummary({ forceRefresh: true })`）主动强刷一次额度，默认 `15s` 冷却（`0–300` 秒可在挂件菜单与控制面板修改，持久化于 `overlay-settings.json` 的 `clickRefreshCooldownSec`）。支持拖拽、气泡弹窗、音效与菜单设置。
-   - **侧栏托管约束**：未安装 `dsh2agy-native-panels` 时不显示独立侧边栏设置入口（可通过挂件 `☰` 菜单设置或对话调用 `whale_open_widget`）；安装 `dsh2agy-native-panels` 后由宿主统一托管左侧边栏面板并应用 `TCB_Style_S1` 规范与离线 Google Sans Flex 字体。
-     - 第 1 行：`5小时 [百分比]`
-     - 第 2 行：`本周 [百分比]`
-     - 第 3 行：`今日 [x千/百万/十亿词元（默认）| K/M/B toks（可选，例如 15.4Ktoks / 9.51Mtoks）]`
-   - 支持在挂件菜单及控制面板工具栏一键切换显示单位（默认简体中文 `词元` / 可选英文 `K/M/B toks`），设置自动持久化。
-   - 底部状态栏位于角色图标正下方（不遮挡角色），使用离线内嵌 **Google Sans Flex** 字体与 `tabular-nums`，**5小时额度加粗突出显示**，仅展示 3 个纯数值且**词元默认白色 `#ffffff`**，**百分比文字随剩余额度动态变色**：`>75%` 绿色、`50–75%` 蓝色、`25–50%` 黄色、`5–25%` 红色、`0–5%` 红色并缓慢闪烁。设置菜单与弹窗自动跟随 Antigravity 明暗主题；已移除旧版「小鲸鱼记账」视图及 `攒钱`/`摸头` 内置动图。
-   - 内置音效仅保留 **`小黄鸭`**（`Ya1.mp3` / `Ya2.mp3`）与 **`音效1`**（`D1.mp3` / `D2.mp3`）。
-2. **Antigravity 6 款模型按词元（Token）定价表**
-   - 依据标准公开 API 定价（单位：USD / 百万词元，输出价格包含思考词元），自动按每轮对话记录的模型估算今日消费：
-
-| 模型 ID | 模型名称 | 输入 | 缓存读取 | 5分钟缓存写入 | 输出（含思考） | 备注 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `gemini-4-carbon` | Gemini 4 Carbon | $2.00 | $0.10 | - | $10.00 | 优惠至 2026-12-01，之后 $4.00 / $0.20 / $20.00 |
-| `gemini-4-argon` | Gemini 4 Argon | $2.00 | $0.10 | - | $10.00 | 优惠至 2026-12-01，之后 $4.00 / $0.20 / $20.00 |
-| `gemini-4-neon` | Gemini 4 Neon | $3.00 | $0.15 | - | $15.00 | 标准定价 |
-| `gemini-4-hydrogen` | Gemini 4 Hydrogen | $1.50 | $0.075 | - | $7.50 | 标准定价 |
-| `claude-opus-5-5` | Claude Opus 5.5 | $4.00 | $0.20 | $5.00 | $20.00 | 合作模型 |
-| `claude-sonnet-5-5` | Claude Sonnet 5.5 | $2.00 | $0.10 | $2.50 | $10.00 | 合作模型 |
-
-3. **多皮肤预置、联动与持久化切换**
-   - 默认皮肤为 **`默认`**（原 `jwc` 角色，`assets/skins/default.png`），内置 **`猫骑江`**（`assets/skins/cat_ride_jiang.png`）与候选皮肤 **`yo`**（`assets/skins/yo.png`）；已彻底移除旧版 `小鲸鱼`（`whale_classic`）皮肤以规避版权风险，启动时会自动清理历史数据目录中的对应残留并回退至 `默认`。
-   - **`默认` 与 `yo` 支持五帧表情联动**（参考 antigravity-observer）：待机 `idle`（`default.png` / `yo.png`）、AI 思考或生成中 `eat`（吃大米，`default_eat.png` / `yo_eat.png`）、审查确认或提问等待 `wait`（鼓嘴 `><`，`default_wait.png` / `yo_wait.png`）、戳一下 `xd`（Q 弹 `><`，`default_xd.png` / `yo_xd.png`）、对话完成或三连戳 `grin`（呲牙笑，`default_grin.png` / `yo_grin.png`）。差分帧图可放置于用户数据目录 `roles/<角色ID>_<帧>.png` 或内置 `assets/skins/<角色ID>_<帧>.png`；缺图、非法帧名或尚未提供时无感回退到该角色默认主图，不产生 404 或报错。`猫骑江` 等无差分皮肤保持原样。
-   - **Gemini 模型元素 BB 发夹（默认开启）**：实时读取当前 Antigravity 模型选择器，仅在 Gemini 元素模型（`Hydrogen` → `H` / `Helium` → `He` / `Carbon` → `C` / `Neon` → `Ne` / `Argon` → `Ar`，含 `Orchestrator` 变体）下于全部皮肤头顶佩戴对应配色的二次元亚克力 BB 夹（左贴边自动防镜像倒字），Claude / GPT / 第三方模型自动隐藏；可在挂件 `☰` 菜单与控制面板开关。
-   - 联动 `agy-dsh-pilot`：当前选择为 **`默认`** 时，一旦有任务派发至 DSH 运行即自动切换为 **`猫骑江`**（优先级最高），任务完成后自动恢复 `默认`；其他皮肤不受影响。
-   - 皮肤选择实时持久化至 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`，重启 Antigravity 或新建工作区窗口后自动恢复。
-4. **周额度重置自动续跑已迁移至 `dsh2agy-native-panels`**
-   - 「周额度重置自动续跑」开关与检测执行器已剥离至 `dsh2agy-native-panels`「面板设置 → 神奇功能」统一托管，避免双端重复判定。
-5. **纯独立数据目录与 MCP 控制面板**
-   - 全部状态数据（`prefs.json`、`roles/`、`size.json`、`bubble.json`、`overlay-settings.json`、`auto-resume-state.json`）均保存在 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`（支持 `AGY_WHALE_DATA_DIR` 覆盖）。
-   - 提供 `whale_open_widget`、`whale_balance_status`、`whale_usage_ledger` 三个 MCP 工具及单文件控制面板 `dist/whale-app.html`。
+- 插件运行数据默认保存于 `%USERPROFILE%\.gemini\antigravity\plugin_data\dsh2agy-xiaojiang`（可通过 `AGY_XIAOJIANG_DATA_DIR` 覆盖）。
+- 首次启动且目标目录尚无 `prefs.json` 时，会自动从旧版 `plugin_data\dsh2agy-whale-widget` 迁移皮肤选择、词元单位、基础开关、尺寸、自定义音效和自定义气泡图片（自动跳过已移除的旧版内置素材）。
 
 ## 目录结构
 
-- [plugin.json](plugin.json) / [mcp_config.json](mcp_config.json)：插件清单（`0.5.4.3`）与 MCP Server 启动配置
-- [INSTALL_GUIDE.md](INSTALL_GUIDE.md)：面向用户与 Agent 的完整安装及自检指南
-- [LICENSE](LICENSE) / [NOTICE.md](NOTICE.md) / [PROVENANCE.md](PROVENANCE.md)：MIT 协议、上游归属与素材授权范围说明
-- `assets/skins/`：预置皮肤包（`default.png` 默认、`yo.png` 候选皮肤、`cat_ride_jiang.png` 猫骑江、`roles.json`；五帧差分图为各角色 `<角色ID>_<帧>.png`）
-- `assets/media/`：内置运行时音效（`小黄鸭` 与 `音效1`）及动图素材（`.gif`）
-- `assets/whale-widget-core.js`：前端核心渲染脚本（MIT）
-- `dist/`：`mcp-server.mjs` 与轻量自包含 MCP App `whale-app.html`；内嵌挂件核心由 `/dsh-whale/widget-core.js` 按需加载。
-- `lib/`：`antigravity-quota.mjs`、`antigravity-tokens.mjs`、`antigravity-pricing.mjs`、`quota-auto-resume.mjs`、`global-window-host.mjs`、`whale-client-adapter.mjs`、`whale-host.mjs`、`widget-snapshot-coordinator.mjs`
-- `sidecars/whale/`：Antigravity 常驻 Sidecar 与辅助栏状态页
-- `rules/AGENTS.md` & `skills/whale-widget/SKILL.md`：Agent 规则与技能手册
-
-## 安装
-
-- **方式一（推荐）**：直接复制上方「一键安装」提示词发送给 Antigravity。
-- **方式二（手动）**：将本仓库克隆或解压到 `~/.gemini/config/plugins/dsh2agy-whale-widget`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\dsh2agy-whale-widget`），随后重启 Antigravity；完整校验与排查步骤见 [INSTALL_GUIDE.md](INSTALL_GUIDE.md)。
-
-## 自动化验证
-
-使用 Node.js 24 运行内置测试，覆盖 DSH 派发状态读取、临时皮肤切换与恢复、宿主脚本签名变化后的重注、侧栏与内嵌挂件的联动状态展示、五帧表情与多角色帧图路由，以及首屏快照和资源加载性能：
-
-```powershell
-node --test tests/whale-linked-skin.test.mjs tests/global-window-host.test.mjs tests/widget-performance.test.mjs tests/native-bridge.test.mjs tests/whale-expressions.test.mjs tests/whale-model-hairpin.test.mjs
+```text
+plugin.json                   插件清单（v1.0.0）
+native-panel.json             原生面板注册清单（id: xiaojiang）
+mcp_config.json               MCP stdio 配置
+assets/skins/                 11 张 RGBA WebP 皮肤与 roles.json
+assets/media/                 默认按压/松开音效
+assets/fonts/                 离线 Google Sans Flex 可变字体
+lib/                          额度、今日词元、活动模型、事件消费、宿主路由、悬浮端与 CDP 宿主
+dist/mcp-server.mjs           MCP 服务（3 个工具 + ui://xiaojiang/app.html 资源）
+dist/native-rpc-bridge.mjs    本机回环共享 JSON-RPC 桥
+dist/xiaojiang-app.html       轻量原生设置页（TCB_Style_S1）
+sidecars/xiaojiang/           纯后台悬浮服务（无网页界面）
+tests/                        单元与集成测试
 ```
 
-## 性能与按需加载
+## 版本与校验
 
-- 侧栏页面只内嵌轻量加载器。全局悬浮开启或页面已有挂件时，加载器直接返回；只有用户关闭全局悬浮且页面尚无挂件时，才请求一次挂件核心。并发调用共享同一请求，加载失败后释放重入锁，允许再次点击重试。
-- MCP 挂件首屏快照缓存 10 秒。缓存有效时直接返回；过期后先返回旧快照，同时只启动一个后台刷新。`refresh: true` 立即作废旧缓存并等待新结果。经验证的写入请求依次执行，写入前和结束后均使缓存失效，后续读取会等待在途写入，旧刷新结果不会写回。写入路由出错时同样使缓存失效，外部修改偏好后不会继续返回旧值。
-- 内嵌 HTML 以 UTF-8 缓存在内存中，按路径、修改时间和文件大小重新校验。`resources/read` 复用预编码的 JSON 字节，仅拼接当前请求编号与固定协议字段；其他工具请求独立分派，长时间的强制刷新不会阻塞 ping 或资源读取。
-- 性能测试在真实 stdio MCP 子进程上运行。预热后 `whale_open_widget` 的缓存命中目标低于 5ms，约 700KiB 的完整资源帧端到端目标低于 10ms，读取小型替换页面的目标低于 5ms；实际数值由测试诊断输出给出。
-- 测试使用临时数据目录，隔离真实插件偏好与 DSH 运行目录。测试内子进程会启动并关闭，测试不会停止或重启正在运行的 DeepSeek Harness。
+本仓库遵循 TCB 版本规则：常规更新递增 `patch` 位；`minor` 与 `major` 位变更须先获批准。
+
+```powershell
+npm run check
+npm test
+```
+
+## 常用 MCP 工具
+
+- `xiaojiang_open_widget`：打开小江挂件设置页并返回首屏快照。
+- `xiaojiang_balance_status`：查询 5 小时/本周额度、今日词元统计与挂件状态。
+- `xiaojiang_http_bridge`：仅供设置页通过 MCP 桥接 `/xiaojiang/*` 路由。

@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "whale": {
+    "xiaojiang": {
       "command": "node",
       "args": [
-        "${PLUGIN_ROOT}/dist/mcp-server.mjs"
+        "${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.mjs"
       ]
     }
   }

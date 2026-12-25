@@ -1,23 +1,38 @@
 {
   "schemaVersion": 1,
-  "id": "whale",
+  "id": "xiaojiang",
   "title": "小江挂件",
   "order": 30,
   "icon": "assets/icon.png",
+  "capabilities": [
+    "mcp-app",
+    "shared-bridge"
+  ],
+  "integration": {
+    "mode": "widget-overlay",
+    "minNode": ">=20",
+    "dataDir": "~/.gemini/antigravity/plugin_data/dsh2agy-xiaojiang",
+    "reservedHooks": [
+      "onPilotDispatch",
+      "onThemeChange"
+    ]
+  },
   "mcp": {
     "command": "node",
     "args": [
       "dist/mcp-server.mjs"
     ],
-    "env": {}
+    "env": {
+      "XIAOJIANG_NO_OVERLAY": "1"
+    }
   },
   "panel": {
-    "resourceUri": "ui://whale/app.html",
+    "resourceUri": "ui://xiaojiang/app.html",
     "resourceUriFallback": null,
-    "initTool": "whale_open_widget",
+    "initTool": "xiaojiang_open_widget",
     "initArgs": {},
     "mood": "blue",
     "styleSpec": "tcb-style-s1",
-    "bridgeFile": "~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/native-bridge.json"
+    "bridgeFile": "~/.gemini/antigravity/plugin_data/dsh2agy-xiaojiang/native-bridge.json"
   }
 }

@@ -1,12 +1,12 @@
 {
-  "name": "dsh2agy-whale-widget",
+  "name": "dsh2agy-xiaojiang",
   "displayName": "小江挂件",
-  "version": "0.5.4.3",
-  "description": "面向 Google Antigravity 的零依赖独立桌面悬浮「小江挂件」插件：全窗口全局悬浮显示、5小时与本周额度每 30 秒实时监控、周额度重置自动续跑（individual quota reached）、Antigravity 6款模型按词元定价估算、今日及近7天词元统计（支持词元与toks单位切换）、底部三色纯数值状态栏、Gemini 模型元素 BB 发夹（H/He/C/Ne/Ar）以及默认（原jwc）/yo/猫骑江皮肤持久化切换。",
+  "version": "1.0.0",
+  "description": "面向 Google Antigravity 的零依赖桌面悬浮「小江挂件」：5小时与本周额度实时监控、点击强刷（默认 15s 冷却）、今日词元统计、Gemini 模型元素发夹（H/He/C/Ne/Ar）、五帧互动表情、默认/自定义音效与气泡自定义、猫骑江联动皮肤（经 native-panels 事件总线通信），支持无 panel 独立运行。",
   "logo": "assets/icon.png",
   "suggestedPrompts": [
-    "查看当前 5小时与本周额度、今日词元统计与模型消费估算",
-    "打开小江挂件控制面板",
-    "查看最近 7 天 Antigravity 对话词元用量明细"
+    "查看当前 5小时与本周额度及今日词元统计",
+    "打开小江挂件设置面板",
+    "切换小江挂件皮肤或气泡显示"
   ]
 }

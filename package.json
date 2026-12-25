@@ -1,0 +1,14 @@
+{
+  "name": "dsh2agy-xiaojiang",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Antigravity 零依赖桌面悬浮小江挂件（独立运行 / 原生面板托管双模式）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node --check lib/quota.mjs && node --check lib/tokens.mjs && node --check lib/active-model.mjs && node --check lib/pilot-events.mjs && node --check lib/snapshot-coordinator.mjs && node --check lib/host.mjs && node --check lib/widget-client.mjs && node --check lib/overlay-host.mjs && node --check dist/native-rpc-bridge.mjs && node --check dist/mcp-server.mjs && node --check sidecars/xiaojiang/main.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

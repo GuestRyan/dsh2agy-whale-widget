@@ -4,22 +4,26 @@
     {
       "id": "default",
       "name": "默认",
+      "format": "webp",
+      "frames": ["eat", "grin", "wait", "xd"],
       "pinnedAt": 1,
       "createdAt": 0
     },
     {
-      "id": "cat_ride_jiang",
-      "name": "猫骑江",
-      "format": "png",
-      "pinnedAt": null,
-      "createdAt": 1797518664249
-    },
-    {
       "id": "yo",
       "name": "yo",
-      "format": "png",
+      "format": "webp",
+      "frames": ["eat", "grin", "wait", "xd"],
       "pinnedAt": null,
       "createdAt": 1797600000000
+    },
+    {
+      "id": "cat_ride_jiang",
+      "name": "猫骑江",
+      "format": "webp",
+      "frames": [],
+      "pinnedAt": null,
+      "createdAt": 1797518664249
     }
   ]
 }

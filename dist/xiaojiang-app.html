@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-mood="blue">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>小江挂件设置</title>
+<style>
+  :root{
+    color-scheme:dark;
+    --font-sans:"Google Sans Flex","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+    --ease-out:cubic-bezier(0.23,1,0.32,1);
+    --x-bg:#0b0f17;
+    --text:#e6edf3;
+    --muted:#8b95a5;
+    --mood-accent:#60a5fa;
+    --mood-accent-soft:rgba(96,165,250,0.16);
+    --mood-rim:rgba(255,255,255,0.14);
+    --glass-card:linear-gradient(180deg,rgba(22,29,41,0.90),rgba(14,19,28,0.93));
+    --glass-card-border:rgba(255,255,255,0.09);
+    --glass-card-shadow:0 6px 24px rgba(0,0,0,0.38),inset 0 1px 0 var(--mood-rim);
+    --input-bg:rgba(12,16,24,0.74);
+    --input-border:rgba(255,255,255,0.12);
+    --ok:#3fb950;
+    --danger:#f85149;
+  }
+  html[data-theme="light"]{
+    color-scheme:light;
+    --x-bg:#f1f5fb;
+    --text:#161c26;
+    --muted:#61728a;
+    --mood-accent:#2563eb;
+    --mood-accent-soft:rgba(37,99,235,0.12);
+    --mood-rim:rgba(255,255,255,0.84);
+    --glass-card:linear-gradient(180deg,rgba(255,255,255,0.94),rgba(246,249,255,0.88));
+    --glass-card-border:rgba(15,23,42,0.09);
+    --glass-card-shadow:0 6px 20px rgba(15,23,42,0.07),inset 0 1px 0 var(--mood-rim);
+    --input-bg:rgba(255,255,255,0.88);
+    --input-border:rgba(15,23,42,0.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--x-bg);color:var(--text);font-family:var(--font-sans);font-synthesis:none;font-size:13px;line-height:1.5;}
+  .xj-shell{max-width:780px;margin:0 auto;padding:16px 18px 28px;display:flex;flex-direction:column;gap:14px;}
+  .xj-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:var(--glass-card);border:1px solid var(--glass-card-border);box-shadow:var(--glass-card-shadow);}
+  .xj-brand{display:flex;align-items:center;gap:10px;min-width:0;}
+  .xj-title{font-size:15px;font-weight:600;margin:0;white-space:nowrap;}
+  .xj-pill{padding:3px 10px;border-radius:9999px;font-size:12px;font-variant-numeric:tabular-nums;background:var(--mood-accent-soft);color:var(--mood-accent);border:1px solid color-mix(in srgb,var(--mood-accent) 32%,transparent);white-space:nowrap;}
+  .xj-card{padding:15px 17px;border-radius:12px;background:var(--glass-card);border:1px solid var(--glass-card-border);box-shadow:var(--glass-card-shadow);display:flex;flex-direction:column;gap:11px;backdrop-filter:none;}
+  .xj-card-title{margin:0;font-size:13.5px;font-weight:600;}
+  .xj-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .xj-label{font-size:13px;font-weight:500;}
+  .xj-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .xj-btn{height:30px;padding:0 11px;border-radius:8px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:transform 140ms var(--ease-out),border-color 140ms var(--ease-out),background-color 140ms var(--ease-out);}
+  .xj-btn:hover:not(:disabled){transform:translateY(-1px);border-color:var(--mood-accent);}
+  .xj-btn:active:not(:disabled){transform:scale(0.97);}
+  .xj-btn:disabled{opacity:0.48;cursor:not-allowed;}
+  .xj-btn-primary{background:linear-gradient(180deg,#3b82f6,#2563eb);border-color:rgba(96,165,250,0.65);color:#fff;}
+  .xj-btn-danger{color:#fca5a5;border-color:rgba(248,113,113,0.34);}
+  html[data-theme="light"] .xj-btn-danger{color:#be123c;}
+  .xj-input,.xj-select{height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12.5px;}
+  .xj-input[type="number"]{width:84px;font-variant-numeric:tabular-nums;}
+  .xj-tabs{display:flex;flex-wrap:wrap;gap:6px;}
+  .xj-tab{height:28px;padding:0 11px;border-radius:9999px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12px;cursor:pointer;transition:background-color 140ms var(--ease-out),border-color 140ms var(--ease-out);}
+  .xj-tab.is-active{background:var(--mood-accent-soft);border-color:var(--mood-accent);font-weight:600;}
+  .xj-switch{position:relative;display:inline-flex;align-items:center;width:40px;height:22px;cursor:pointer;}
+  .xj-switch input{position:absolute;opacity:0;width:0;height:0;}
+  .xj-track{position:relative;width:40px;height:22px;border-radius:9999px;background:rgba(148,163,184,0.28);border:1px solid var(--input-border);transition:background-color 160ms var(--ease-out);}
+  .xj-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:9999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.3);transition:transform 180ms var(--ease-out);}
+  .xj-switch input:checked + .xj-track{background:var(--mood-accent);}
+  .xj-switch input:checked + .xj-track .xj-thumb{transform:translateX(18px);}
+  .xj-list{display:flex;flex-direction:column;gap:6px;}
+  .xj-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:var(--input-bg);border:1px solid var(--input-border);}
+  .xj-toast{position:fixed;right:16px;bottom:16px;padding:7px 12px;border-radius:9px;background:rgba(20,26,36,0.94);color:#e6edf3;border:1px solid var(--mood-accent);font-size:12px;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out);}
+  .xj-toast.is-show{opacity:1;transform:translateY(0);}
+  .xj-hidden{display:none;}
+  @media (prefers-reduced-motion:reduce){.xj-btn,.xj-tab,.xj-track,.xj-thumb,.xj-toast{transition:none!important;}}
+</style>
+</head>
+<body>
+<div class="xj-shell">
+  <header class="xj-topbar">
+    <div class="xj-brand">
+      <h1 class="xj-title">小江挂件 <small style="opacity:.65;font-weight:500">v1.0.0</small></h1>
+      <span id="status-pill" class="xj-pill">5小时 --% · 本周 --% · 今日 0词元</span>
+    </div>
+    <div class="xj-actions">
+      <button id="btn-unit" class="xj-btn" type="button">单位：词元</button>
+      <button id="btn-refresh" class="xj-btn xj-btn-primary" type="button">刷新额度</button>
+    </div>
+  </header>
+
+  <section class="xj-card">
+    <h2 class="xj-card-title">基础与互动</h2>
+    <div class="xj-row">
+      <label class="xj-label" for="sw-overlay">全局悬浮显示</label>
+      <label class="xj-switch"><input id="sw-overlay" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="sw-linked">猫骑江联动皮肤</label>
+      <label class="xj-switch"><input id="sw-linked" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="sw-hairpin">Gemini 模型元素发夹</label>
+      <label class="xj-switch"><input id="sw-hairpin" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="inp-cooldown">点击强刷冷却（0–300 秒）</label>
+      <input id="inp-cooldown" class="xj-input" type="number" min="0" max="300" value="15" />
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="inp-scale">挂件缩放比例</label>
+      <div class="xj-actions">
+        <input id="inp-scale" type="range" min="0.5" max="2.0" step="0.05" value="1" />
+        <span id="scale-val" style="min-width:38px;text-align:right;font-variant-numeric:tabular-nums">1.00×</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="xj-card">
+    <div class="xj-row">
+      <h2 class="xj-card-title">角色皮肤</h2>
+      <div class="xj-actions">
+        <input id="file-role" class="xj-hidden" type="file" accept="image/webp,image/png,image/gif" />
+        <button id="btn-upload-role" class="xj-btn" type="button">上传皮肤</button>
+      </div>
+    </div>
+    <div id="role-tabs" class="xj-tabs"></div>
+  </section>
+
+  <section class="xj-card">
+    <div class="xj-row">
+      <h2 class="xj-card-title">音效（内置：默认）</h2>
+      <label class="xj-switch"><input id="sw-sound" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="sel-sound">当前音效</label>
+      <div class="xj-actions">
+        <select id="sel-sound" class="xj-select"></select>
+        <input id="file-sound" class="xj-hidden" type="file" accept="audio/mpeg,audio/wav,audio/ogg" />
+        <button id="btn-upload-sound" class="xj-btn" type="button">上传自定义音效</button>
+      </div>
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="inp-vol">音量</label>
+      <input id="inp-vol" type="range" min="0" max="1" step="0.05" value="0.9" />
+    </div>
+    <div id="custom-audio-list" class="xj-list"></div>
+  </section>
+
+  <section class="xj-card">
+    <div class="xj-row">
+      <h2 class="xj-card-title">气泡自定义</h2>
+      <label class="xj-switch"><input id="sw-bubble" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="inp-btitle">标题</label>
+      <input id="inp-btitle" class="xj-input" maxlength="60" placeholder="Gemini 5h / 周额度" />
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="inp-bnote">自定义备注</label>
+      <input id="inp-bnote" class="xj-input" maxlength="140" placeholder="可选提示文字" />
+    </div>
+    <div class="xj-row">
+      <label class="xj-label" for="sel-bimg">气泡配图</label>
+      <div class="xj-actions">
+        <select id="sel-bimg" class="xj-select"><option value="">无配图</option></select>
+        <input id="file-bimg" class="xj-hidden" type="file" accept="image/webp,image/png,image/gif" />
+        <button id="btn-upload-bimg" class="xj-btn" type="button">上传配图</button>
+        <button id="btn-save-bubble" class="xj-btn xj-btn-primary" type="button">保存气泡</button>
+      </div>
+    </div>
+    <div id="custom-bimg-list" class="xj-list"></div>
+  </section>
+</div>
+<div id="toast" class="xj-toast" role="status"></div>
+
+<script>
+(function(){
+  'use strict';
+  var seq = 0, pending = new Map(), initialized = false;
+  var state = { tokenUnit: 'zh', roles: [], selectedRole: 'default', audio: {}, bubble: {}, bubbleImgs: [] };
+
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = String(msg || '');
+    el.classList.add('is-show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ el.classList.remove('is-show'); }, 2200);
+  }
+
+  function applyTheme(t) {
+    if (t === 'light' || t === 'dark') {
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.style.colorScheme = t;
+    }
+  }
+
+  function postRpc(payload) {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(payload, '*');
+    }
+  }
+
+  function rpcRequest(method, params) {
+    return new Promise(function(resolve, reject){
+      var id = ++seq;
+      var timer = setTimeout(function(){
+        pending.delete(id);
+        reject(new Error('RPC timeout: ' + method));
+      }, 10000);
+      pending.set(id, { resolve: resolve, reject: reject, timer: timer });
+      postRpc({ jsonrpc: '2.0', id: id, method: method, params: params || {} });
+    });
+  }
+
+  async function bridgeCall(method, url, body) {
+    if (window.parent && window.parent !== window && initialized) {
+      var res = await rpcRequest('tools/call', {
+        name: 'xiaojiang_http_bridge',
+        arguments: { method: method, url: url, body: body ? JSON.stringify(body) : '' }
+      });
+      var sc = res && res.structuredContent;
+      if (sc && typeof sc.bodyText === 'string') return JSON.parse(sc.bodyText || '{}');
+      var txt = res && res.content && res.content[0] && res.content[0].text;
+      return txt ? JSON.parse(txt) : {};
+    }
+    var r = await fetch(url, {
+      method: method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store'
+    });
+    return r.json();
+  }
+
+  function paintBalance(bal) {
+    if (!bal) return;
+    var q = bal.antigravityQuota;
+    var h5 = q && q.gemini && q.gemini.h5 && q.gemini.h5.remainingPct != null ? q.gemini.h5.remainingPct.toFixed(1) + '%' : '--%';
+    var wk = q && q.gemini && q.gemini.weekly && q.gemini.weekly.remainingPct != null ? q.gemini.weekly.remainingPct.toFixed(1) + '%' : '--%';
+    if (bal.tokenUnit) state.tokenUnit = bal.tokenUnit;
+    var tok = bal.todayTokensFormatted || (state.tokenUnit === 'en' ? '0toks' : '0词元');
+    document.getElementById('status-pill').textContent = '5小时 ' + h5 + ' · 本周 ' + wk + ' · 今日 ' + tok;
+    document.getElementById('btn-unit').textContent = state.tokenUnit === 'en' ? '单位：K/M/B toks' : '单位：词元';
+  }
+
+  function renderRoles() {
+    var box = document.getElementById('role-tabs');
+    box.innerHTML = '';
+    (state.roles || []).forEach(function(r){
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'xj-tab' + (r.id === state.selectedRole ? ' is-active' : '');
+      btn.textContent = r.name;
+      btn.onclick = async function(){
+        var res = await bridgeCall('POST', '/xiaojiang/role-select.json', { id: r.id });
+        if (res && res.roles) { state.roles = res.roles; state.selectedRole = res.selectedRole; renderRoles(); toast('已切换皮肤：' + r.name); }
+      };
+      box.appendChild(btn);
+    });
+  }
+
+  function renderAudio() {
+    var a = state.audio || {};
+    document.getElementById('sw-sound').checked = a.sound !== false;
+    document.getElementById('inp-vol').value = String(a.vol != null ? a.vol : 0.9);
+    var sel = document.getElementById('sel-sound');
+    var all = (a.presets || [{ id: 'default', name: '默认' }]).concat(a.custom || []);
+    sel.innerHTML = '';
+    all.forEach(function(item){
+      var opt = document.createElement('option');
+      opt.value = item.id; opt.textContent = item.name;
+      if (item.id === (a.soundSet || 'default')) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    var list = document.getElementById('custom-audio-list');
+    list.innerHTML = '';
+    (a.custom || []).forEach(function(item){
+      var row = document.createElement('div');
+      row.className = 'xj-item';
+      row.innerHTML = '<span>' + item.name + '</span>';
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'xj-btn xj-btn-danger'; del.textContent = '删除';
+      del.onclick = async function(){
+        state.audio = await bridgeCall('POST', '/xiaojiang/audio-delete.json', { id: item.id });
+        renderAudio(); toast('已删除音效');
+      };
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  }
+
+  function renderBubble() {
+    var b = state.bubble || {};
+    document.getElementById('inp-btitle').value = b.title || '';
+    document.getElementById('inp-bnote').value = b.note || '';
+    var sel = document.getElementById('sel-bimg');
+    sel.innerHTML = '<option value="">无配图</option>';
+    (state.bubbleImgs || []).forEach(function(im){
+      var opt = document.createElement('option');
+      opt.value = im.id; opt.textContent = im.name;
+      if (im.id === (b.imgId || '')) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    var list = document.getElementById('custom-bimg-list');
+    list.innerHTML = '';
+    (state.bubbleImgs || []).forEach(function(im){
+      var row = document.createElement('div');
+      row.className = 'xj-item';
+      row.innerHTML = '<span>' + im.name + '</span>';
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'xj-btn xj-btn-danger'; del.textContent = '删除';
+      del.onclick = async function(){
+        var res = await bridgeCall('POST', '/xiaojiang/bubble-img-delete.json', { id: im.id });
+        state.bubbleImgs = res.images || [];
+        if (state.bubble.imgId === im.id) state.bubble.imgId = '';
+        renderBubble(); toast('已删除配图');
+      };
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  }
+
+  function hydrate(sc) {
+    if (!sc || typeof sc !== 'object') return;
+    if (sc.balance) paintBalance(sc.balance);
+    if (sc.settings) {
+      document.getElementById('sw-overlay').checked = sc.settings.globalOverlay !== false;
+      document.getElementById('sw-linked').checked = sc.settings.linkedSkinAutoSwitch !== false;
+      document.getElementById('sw-hairpin').checked = sc.settings.modelHairpin !== false;
+      document.getElementById('inp-cooldown').value = String(sc.settings.clickRefreshCooldownSec != null ? sc.settings.clickRefreshCooldownSec : 15);
+      if (sc.settings.tokenUnit) state.tokenUnit = sc.settings.tokenUnit;
+    }
+    if (Array.isArray(sc.roles)) { state.roles = sc.roles; state.selectedRole = sc.selectedRole || 'default'; renderRoles(); }
+    if (sc.audio) { state.audio = sc.audio; renderAudio(); }
+    if (sc.bubble) { state.bubble = sc.bubble; }
+    if (Array.isArray(sc.bubbleImgs)) state.bubbleImgs = sc.bubbleImgs;
+    renderBubble();
+  }
+
+  async function reloadAll(refresh) {
+    var qs = refresh ? '?refresh=1' : '';
+    var results = await Promise.all([
+      bridgeCall('GET', '/xiaojiang/balance.json' + qs),
+      bridgeCall('GET', '/xiaojiang/config.json'),
+      bridgeCall('GET', '/xiaojiang/roles.json'),
+      bridgeCall('GET', '/xiaojiang/size.json'),
+      bridgeCall('GET', '/xiaojiang/audio.json'),
+      bridgeCall('GET', '/xiaojiang/bubble.json'),
+      bridgeCall('GET', '/xiaojiang/bubble-imgs.json'),
+    ]);
+    hydrate({
+      balance: results[0],
+      settings: results[1] && results[1].settings,
+      roles: results[2] && results[2].roles,
+      selectedRole: results[2] && results[2].selectedRole,
+      audio: results[4],
+      bubble: results[5],
+      bubbleImgs: results[6] && results[6].images,
+    });
+    if (results[3]) {
+      var sc = Number(results[3].scale) || 1;
+      document.getElementById('inp-scale').value = String(sc);
+      document.getElementById('scale-val').textContent = sc.toFixed(2) + '×';
+      document.getElementById('sw-bubble').checked = results[3].bubbleOn !== false;
+    }
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise(function(resolve, reject){
+      var fr = new FileReader();
+      fr.onload = function(){ resolve(String(fr.result || '')); };
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+  }
+
+  document.getElementById('btn-refresh').onclick = async function(){ await reloadAll(true); toast('已刷新额度'); };
+  document.getElementById('btn-unit').onclick = async function(){
+    var next = state.tokenUnit === 'en' ? 'zh' : 'en';
+    await bridgeCall('PUT', '/xiaojiang/config.json', { tokenUnit: next });
+    await reloadAll(false);
+  };
+  document.getElementById('sw-overlay').onchange = async function(ev){
+    await bridgeCall('PUT', '/xiaojiang/config.json', { globalOverlay: ev.target.checked });
+    toast(ev.target.checked ? '已开启全局悬浮' : '已隐藏全局悬浮');
+  };
+  document.getElementById('sw-linked').onchange = async function(ev){
+    await bridgeCall('PUT', '/xiaojiang/config.json', { linkedSkinAutoSwitch: ev.target.checked });
+    toast('已更新联动皮肤设置');
+  };
+  document.getElementById('sw-hairpin').onchange = async function(ev){
+    await bridgeCall('PUT', '/xiaojiang/config.json', { modelHairpin: ev.target.checked });
+    toast('已更新元素发夹设置');
+  };
+  document.getElementById('inp-cooldown').onchange = async function(ev){
+    var v = Math.max(0, Math.min(300, Math.round(Number(ev.target.value) || 0)));
+    ev.target.value = String(v);
+    await bridgeCall('PUT', '/xiaojiang/config.json', { clickRefreshCooldownSec: v });
+    toast('点击刷新冷却：' + v + 's');
+  };
+  document.getElementById('inp-scale').oninput = function(ev){
+    document.getElementById('scale-val').textContent = Number(ev.target.value).toFixed(2) + '×';
+  };
+  document.getElementById('inp-scale').onchange = async function(ev){
+    await bridgeCall('PUT', '/xiaojiang/size.json', { scale: Number(ev.target.value) });
+    toast('已保存缩放比例');
+  };
+  document.getElementById('sw-sound').onchange = async function(ev){
+    state.audio = await bridgeCall('PUT', '/xiaojiang/audio.json', { sound: ev.target.checked });
+  };
+  document.getElementById('inp-vol').onchange = async function(ev){
+    state.audio = await bridgeCall('PUT', '/xiaojiang/audio.json', { vol: Number(ev.target.value) });
+  };
+  document.getElementById('sel-sound').onchange = async function(ev){
+    state.audio = await bridgeCall('PUT', '/xiaojiang/audio.json', { soundSet: ev.target.value });
+    toast('已切换音效');
+  };
+  document.getElementById('sw-bubble').onchange = async function(ev){
+    await bridgeCall('PUT', '/xiaojiang/size.json', { bubbleOn: ev.target.checked });
+  };
+  document.getElementById('btn-save-bubble').onclick = async function(){
+    state.bubble = await bridgeCall('PUT', '/xiaojiang/bubble.json', {
+      title: document.getElementById('inp-btitle').value,
+      note: document.getElementById('inp-bnote').value,
+      imgId: document.getElementById('sel-bimg').value,
+    });
+    toast('气泡设置已保存');
+  };
+  document.getElementById('btn-upload-role').onclick = function(){ document.getElementById('file-role').click(); };
+  document.getElementById('file-role').onchange = async function(ev){
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    var dataUrl = await readFileAsDataUrl(f);
+    var res = await bridgeCall('POST', '/xiaojiang/role-upload.json', { name: f.name.replace(/\.[^.]+$/, ''), dataUrl: dataUrl });
+    if (res && res.roles) { state.roles = res.roles; renderRoles(); toast('已上传皮肤'); }
+    ev.target.value = '';
+  };
+  document.getElementById('btn-upload-sound').onclick = function(){ document.getElementById('file-sound').click(); };
+  document.getElementById('file-sound').onchange = async function(ev){
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    var dataUrl = await readFileAsDataUrl(f);
+    state.audio = await bridgeCall('POST', '/xiaojiang/audio-upload.json', { name: f.name.replace(/\.[^.]+$/, ''), dataUrl: dataUrl });
+    renderAudio(); toast('已上传音效');
+    ev.target.value = '';
+  };
+  document.getElementById('btn-upload-bimg').onclick = function(){ document.getElementById('file-bimg').click(); };
+  document.getElementById('file-bimg').onchange = async function(ev){
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    var dataUrl = await readFileAsDataUrl(f);
+    var res = await bridgeCall('POST', '/xiaojiang/bubble-img-upload.json', { name: f.name.replace(/\.[^.]+$/, ''), dataUrl: dataUrl });
+    if (res && res.images) { state.bubbleImgs = res.images; renderBubble(); toast('已上传配图'); }
+    ev.target.value = '';
+  };
+
+  window.addEventListener('message', function(ev){
+    var msg = ev.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.id !== undefined && pending.has(msg.id)) {
+      var entry = pending.get(msg.id);
+      pending.delete(msg.id);
+      clearTimeout(entry.timer);
+      if (msg.error) entry.reject(new Error(msg.error.message || 'RPC error'));
+      else entry.resolve(msg.result);
+      return;
+    }
+    if (msg.method === 'ui/notifications/host-context-changed' && msg.params && msg.params.theme) {
+      applyTheme(msg.params.theme);
+      return;
+    }
+    if (msg.method === 'ui/notifications/tool-result' && msg.params && msg.params.structuredContent) {
+      hydrate(msg.params.structuredContent);
+    }
+  });
+
+  async function boot() {
+    if (window.parent && window.parent !== window) {
+      try {
+        var initRes = await rpcRequest('ui/initialize', {
+          protocolVersion: '2026-01-26',
+          appInfo: { name: '小江挂件', version: '1.0.0' },
+          appCapabilities: {}
+        });
+        initialized = true;
+        if (initRes && initRes.hostContext && initRes.hostContext.theme) {
+          applyTheme(initRes.hostContext.theme);
+        }
+        postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+        await reloadAll(false);
+        return;
+      } catch (_) {}
+    }
+    reloadAll(false);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
