@@ -27,7 +27,7 @@
      - 第 2 行：`本周 [百分比]`
      - 第 3 行：`今日 [x千/百万/十亿词元（默认）| K/M/B toks（可选，例如 15.4Ktoks / 9.51Mtoks）]`
    - 支持在挂件菜单及控制面板工具栏一键切换显示单位（默认简体中文 `词元` / 可选英文 `K/M/B toks`），设置自动持久化。
-   - 底部状态栏位于角色图标正下方（不遮挡角色），仅展示 3 个纯数值且**词元默认白色 `#ffffff`**，**百分比文字随剩余额度动态变色**：`>75%` 绿色、`50–75%` 蓝色、`25–50%` 黄色、`5–25%` 红色、`0–5%` 红色并缓慢闪烁。
+   - 底部状态栏位于角色图标正下方（不遮挡角色），使用离线内嵌 **Google Sans Flex** 字体与 `tabular-nums`，**5小时额度加粗突出显示**，仅展示 3 个纯数值且**词元默认白色 `#ffffff`**，**百分比文字随剩余额度动态变色**：`>75%` 绿色、`50–75%` 蓝色、`25–50%` 黄色、`5–25%` 红色、`0–5%` 红色并缓慢闪烁。设置菜单与弹窗自动跟随 Antigravity 明暗主题；已移除旧版「小鲸鱼记账」视图及 `攒钱`/`摸头` 内置动图。
    - 内置音效仅保留 **`小黄鸭`**（`Ya1.mp3` / `Ya2.mp3`）与 **`音效1`**（`D1.mp3` / `D2.mp3`）。
 2. **Antigravity 6 款模型按词元（Token）定价表**
    - 依据标准公开 API 定价（单位：USD / 百万词元，输出价格包含思考词元），自动按每轮对话记录的模型估算今日消费：
@@ -47,9 +47,8 @@
    - **Gemini 模型元素 BB 发夹（默认开启）**：实时读取当前 Antigravity 模型选择器，仅在 Gemini 元素模型（`Hydrogen` → `H` / `Helium` → `He` / `Carbon` → `C` / `Neon` → `Ne` / `Argon` → `Ar`，含 `Orchestrator` 变体）下于全部皮肤头顶佩戴对应配色的二次元亚克力 BB 夹（左贴边自动防镜像倒字），Claude / GPT / 第三方模型自动隐藏；可在挂件 `☰` 菜单与控制面板开关。
    - 联动 `agy-dsh-pilot`：当前选择为 **`默认`** 时，一旦有任务派发至 DSH 运行即自动切换为 **`猫骑江`**（优先级最高），任务完成后自动恢复 `默认`；其他皮肤不受影响。
    - 皮肤选择实时持久化至 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`，重启 Antigravity 或新建工作区窗口后自动恢复。
-4. **周额度重置自动续跑（`individual quota reached`）**
-   - 自动跟踪 `gemini.weekly` 与 `thirdParty.weekly` 重置状态，并只读扫描近 7 天 `transcript.jsonl` 中因 `individual quota reached` 停止的对话。
-   - 检测到周额度重置且页面空闲时，优先点击错误区域原生继续/重试按钮，兜底在输入框填入提示词（默认 `'继续'`）发送，带同事件去重、5 分钟冷却与单次重置最多 5 任务护栏；支持在挂件 ☰ 菜单、Sidecar 面板与 MCP 控制面板随时开关或手动触发检测。
+4. **周额度重置自动续跑已迁移至 `dsh2agy-native-panels`**
+   - 「周额度重置自动续跑」开关与检测执行器已剥离至 `dsh2agy-native-panels`「面板设置 → 神奇功能」统一托管，避免双端重复判定。
 5. **纯独立数据目录与 MCP 控制面板**
    - 全部状态数据（`prefs.json`、`roles/`、`size.json`、`bubble.json`、`overlay-settings.json`、`auto-resume-state.json`）均保存在 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`（支持 `AGY_WHALE_DATA_DIR` 覆盖）。
    - 提供 `whale_open_widget`、`whale_balance_status`、`whale_usage_ledger` 三个 MCP 工具及单文件控制面板 `dist/whale-app.html`。

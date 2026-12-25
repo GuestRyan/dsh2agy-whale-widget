@@ -390,7 +390,6 @@
       <div class="agy-actions">
         <button id="agy-unit-btn" class="agy-btn" type="button">单位：词元</button>
         <button id="agy-global-btn" class="agy-btn" type="button">全局悬浮：开</button>
-        <button id="agy-autoresume-btn" class="agy-btn" type="button">周重置续跑：开</button>
         <button id="agy-refresh-btn" class="agy-btn" type="button">刷新额度</button>
         <button id="agy-menu-btn" class="agy-btn agy-btn-primary" type="button">设置 / 皮肤</button>
         <button id="agy-send-btn" class="agy-btn" type="button" style="display:none">发送摘要到对话</button>
@@ -399,7 +398,7 @@
     <main class="agy-stage">
       <div class="agy-guide">
         <strong>交互说明</strong>
-        全局悬浮开启时仅在桌面窗口右下角显示 1 个小江挂件；点击挂件或底部三色状态胶囊可查看 5小时额度、本周额度与今日词元消耗（每 30 秒自动刷新）；周额度重置后自动继续因 individual quota reached 停止的任务；点击「设置 / 皮肤」可切换角色皮肤与联动切换选项。
+        全局悬浮开启时仅在桌面窗口右下角显示 1 个小江挂件；点击挂件或底部三色状态胶囊可查看 5小时额度、本周额度与今日词元消耗（每 30 秒自动刷新）；点击「设置 / 皮肤」可切换角色皮肤与联动切换选项。
       </div>
       <section id="agy-settings-panel" class="agy-pricing-card agy-settings-panel" hidden>
         <div class="agy-settings-head">
@@ -439,36 +438,6 @@
           </div>
         </div>
       </section>
-      <div class="agy-pricing-card" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-        <div>
-          <div style="font-weight:600;color:var(--pt-fg)">周额度重置自动续跑</div>
-          <div id="agy-autoresume-status" style="font-size:11.5px;color:var(--pt-muted);margin-top:2px">正在同步状态…</div>
-        </div>
-        <button id="agy-autoresume-check-btn" class="agy-btn" type="button">立即检测</button>
-      </div>
-      <details id="agy-pricing-panel" class="agy-pricing-card">
-        <summary class="agy-pricing-summary">
-          <span class="agy-pricing-summary-title">Antigravity 模型按词元定价与今日消耗</span>
-          <span id="agy-pricing-total" class="agy-pricing-badge">今日 0词元 / 估算 $0.00</span>
-        </summary>
-        <div class="agy-pricing-body">
-          <table class="agy-pricing-table">
-            <thead>
-              <tr>
-                <th>模型</th>
-                <th>输入</th>
-                <th>缓存读</th>
-                <th>输出</th>
-                <th>今日消耗</th>
-              </tr>
-            </thead>
-            <tbody id="agy-pricing-tbody">
-              <tr><td colspan="5" style="text-align:center;opacity:.7">正在加载模型定价与消耗…</td></tr>
-            </tbody>
-          </table>
-          <div class="agy-pricing-note">价格单位：美元 / 百万词元（输出含思考；Carbon 与 Argon 优惠价至 2026-12-01，之后翻倍；Claude 5分钟缓存写 $5 / $2.5）。</div>
-        </div>
-      </details>
       <div id="root" aria-hidden="true"><div data-composer-input="true"></div></div>
     </main>
   </div>
@@ -668,20 +637,16 @@ function __waitForHydration(ms){
     const timer=window.setTimeout(()=>done(Boolean(window.__hydratedFromToolResult)),ms);
   });
 }
-function __paintAutoResume(a){
-  __arBtn&&(__arBtn.textContent=__arOn?"周重置续跑：开":"周重置续跑：关");
-  if(__arSt){let p=Number(a?.pendingCount||0),el=Number(a?.eligibleCount||0),h=Array.isArray(a?.history)&&a.history[0]?a.history[0]:null;__arSt.textContent=(__arOn?"已开启":"已关闭")+" · 待续跑 "+p+" 个（就绪 "+el+" 个）"+(h?" · 最近："+(h.message||(h.ok?"已续跑":"未成功")):"")}
-}
+function __paintAutoResume(){}
 function __hydrateFromToolResult(t){
   const s={...t};
   if(!s.todayTokensFormatted&&s.today&&typeof s.today.formatted==="string")s.todayTokensFormatted=s.today.formatted;
-  nl(s);kC(s);
+  nl(s);
   __linkOn=t.overlaySettings?.linkedSkinAutoSwitch!==!1;
   __hpOn=t.overlaySettings?.modelHairpin!==!1;
   __cdSec=__normCd(t.overlaySettings?.clickRefreshCooldownSec);
   __paintHairpin();__paintClickCooldown();
   vm=t.overlaySettings?.globalOverlay!==!1;
-  __arOn=t.overlaySettings?.autoResumeOnWeeklyReset!==!1;
   const unit=t.tokenUnit||t.overlaySettings?.tokenUnit;if(unit==="en"||unit==="zh"){Rt=unit;_m()}
   if(typeof t.selectedRole==="string"&&t.selectedRole.trim()){const role=t.selectedRole.trim();window.__DSHW_INITIAL_ROLE_ID__=role;try{window.localStorage.setItem("dshw-role",role)}catch{}}
   if(Array.isArray(t.roles)&&t.roles.length)__rolesCache={ok:true,selectedRole:t.selectedRole||"default",roles:t.roles};
@@ -690,7 +655,7 @@ function __hydrateFromToolResult(t){
   else __pilotStatus={ok:true,active:false,activeCount:0,selectedRole:t.selectedRole||"default",linkedSkinAutoSwitch:__linkOn,overrideRoleId:null,overrideUrl:null};
   if(__linkOn===false&&typeof window.__dshWhaleDisablePilotOverride==="function")window.__dshWhaleDisablePilotOverride();
   const connected=Number(t.globalOverlay?.connectedCount)||0;Io&&(Io.textContent=vm?connected>0?`全局悬浮：开 (${connected})`:"全局悬浮：开":"全局悬浮：关");
-  __paintAutoResume(t.autoResume);__pilotPaint();
+  __pilotPaint();
   window.__hydratedFromToolResult=true;if(typeof __hydrationResolve==="function")__hydrationResolve();
   __syncLocalWidgetDisplay();
 }
@@ -733,10 +698,10 @@ async function nw(){try{
   try{await xt.connect();fr.connected=!0;rw(xt.getHostContext());let e=xt.getHostCapabilities();rl&&(rl.style.display=e?.message?"":"none")}
   catch(e){Ro&&(Ro.textContent=`连接宿主失败: ${String(e?.message||e)}`);return}
   await __waitForHydration(80);
-  if(!window.__hydratedFromToolResult)await Promise.all([nw(),__syncBal(),$_(!1),__syncRolesOnly(),__syncPilotNow(true),__syncAr()]);
+  if(!window.__hydratedFromToolResult)await Promise.all([nw(),__syncBal(),__syncRolesOnly(),__syncPilotNow(true)]);
   __syncLocalWidgetDisplay();__startPilotWatch();
-  window.setInterval(()=>{__syncPilotNow(true),__syncBal(),$_(!1),__syncAr(),nw()},30000);
-}const __arBtn=document.getElementById("agy-autoresume-btn"),__arChk=document.getElementById("agy-autoresume-check-btn"),__arSt=document.getElementById("agy-autoresume-status");let __arOn=!0;async function __syncAr(){try{let[c,a]=await Promise.all([window.fetch("/dsh-whale/agy-config.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null),window.fetch("/dsh-whale/auto-resume.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null)]);__arOn=c?.settings?.autoResumeOnWeeklyReset!==!1;__paintAutoResume(a)}catch{}}__arBtn?.addEventListener("click",async()=>{__arBtn.disabled=!0;try{await window.fetch("/dsh-whale/agy-config.json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({autoResumeOnWeeklyReset:!__arOn})});await __syncAr();try{window.__dshWhaleRefresh?.(!0)}catch{}}catch{}finally{__arBtn.disabled=!1}});__arChk?.addEventListener("click",async()=>{__arChk.disabled=!0;try{await window.fetch("/dsh-whale/auto-resume/trigger.json",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshQuota:!0})});await __syncAr()}catch{}finally{__arChk.disabled=!1}});IC();})();
+  window.setInterval(()=>{__syncPilotNow(true),__syncBal(),nw()},30000);
+}IC();})();
 /*! Bundled license information:
 
 @modelcontextprotocol/client/dist/src-CeKsbNLO.mjs:

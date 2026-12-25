@@ -17,7 +17,7 @@
 | :--- | :--- |
 | `assets/whale-widget-core.js` | 移植自上游 `MeteorNOX/DeepSeek-Balance-Whale-Widget`（v0.4.3）`assets/whale-widget.js`（MIT 源码）。 |
 | `assets/icon.png` | 基于 `assets/skins/default.png`（`默认` 皮肤，原 `jwc` 角色）以 `LANCZOS` 缩放为 256×256 RGBA PNG 生成，已剥离全部元数据。 |
-| `assets/media/rua.gif`、`bubble-petpet.gif`、`bubble-money1.gif` | 上游内置动图与气泡配图（原样提供）。 |
+| `assets/media/rua.gif` | 上游内置动图资源（原样提供；原 `bubble-petpet.gif`、`bubble-money1.gif` 已移除）。 |
 | `assets/media/D1.mp3`、`D2.mp3`、`Ya1.mp3`、`Ya2.mp3` | 上游内置 `音效1` 与 `小黄鸭` 按压/松开音效（原样提供）。 |
 | `assets/skins/default.png`、`assets/skins/yo.png`、`assets/skins/roles.json` | 预置 `默认` 皮肤（原 `jwc` 角色图像）、`yo` 候选皮肤及内置皮肤索引表；`默认` 与 `yo` 各含五帧差分图 `<角色ID>_<帧>.png`（待机 `idle`、`eat` 吃大米、`wait` 鼓嘴、`xd` 戳一下、`grin` 呲牙笑，参考 antigravity-observer 行为），缺图或无差分皮肤时无感回退到各角色默认主图。 |
 

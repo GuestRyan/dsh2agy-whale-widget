@@ -279,10 +279,9 @@ function createPanelRuntime() {
   const html = fs.readFileSync(HTML_PATH, 'utf8')
   const ui = inlineScripts(html).find((s) => s.includes('const __sp=document.getElementById("agy-settings-panel")'))
   const aStart = ui.indexOf('var Ro='), bStart = ui.indexOf('const __sp='), cStart = ui.indexOf('wC?.addEventListener', bStart)
-  const arStart = ui.indexOf('const __arBtn='), arEnd = ui.indexOf('__arBtn?.addEventListener', arStart)
-  assert.ok(aStart >= 0 && bStart > aStart && cStart > bStart && arStart > cStart && arEnd > arStart)
+  assert.ok(aStart >= 0 && bStart > aStart && cStart > bStart)
   const ids = new Map()
-  for (const id of ['agy-status-pill', 'agy-unit-btn', 'agy-global-btn', 'agy-refresh-btn', 'agy-menu-btn', 'agy-send-btn', 'agy-pricing-total', 'agy-pricing-tbody', 'agy-settings-panel', 'agy-settings-close', 'agy-role-list', 'agy-linked-skin-btn', 'agy-linked-skin-note', 'agy-role-hint', 'agy-autoresume-btn', 'agy-autoresume-check-btn', 'agy-autoresume-status']) ids.set(id, new MockElement())
+  for (const id of ['agy-status-pill', 'agy-unit-btn', 'agy-global-btn', 'agy-refresh-btn', 'agy-menu-btn', 'agy-send-btn', 'agy-settings-panel', 'agy-settings-close', 'agy-role-list', 'agy-linked-skin-btn', 'agy-linked-skin-note', 'agy-role-hint']) ids.set(id, new MockElement())
   const storage = new Map([['dshw-role', 'default']])
   const calls = { fetch: 0, boot: 0, disable: 0, intervals: [], pilotWatch: 0 }
   const localStorage = { getItem: (k) => storage.has(k) ? storage.get(k) : null, setItem: (k, v) => storage.set(k, String(v)) }
@@ -305,12 +304,11 @@ function createPanelRuntime() {
   const run = (code) => vm.runInContext(code, ctx)
   run(ui.slice(aStart, bStart))
   run(ui.slice(bStart, cStart))
-  run(ui.slice(arStart, arEnd))
   ctx.__startPilotWatch = () => { calls.pilotWatch += 1 }
   return { ui, ctx, ids, storage, calls, run }
 }
 
-test('首屏水合：单条 structuredContent 直接渲染胶囊、单位、全局悬浮、联动临时态、续跑状态、皮肤与模型用量，零额外请求', async () => {
+test('首屏水合：单条 structuredContent 直接渲染胶囊、单位、全局悬浮、联动临时态与皮肤，零额外请求', async () => {
   const { ctx, ids, storage, calls, run } = createPanelRuntime()
   ctx.xt.ontoolresult({ structuredContent: SNAPSHOT })
   assert.equal(calls.fetch, 0, 'ontoolresult 后不应用任何路由请求补齐首屏')
@@ -334,34 +332,30 @@ test('首屏水合：单条 structuredContent 直接渲染胶囊、单位、全�
   assert.equal(button('cat_ride_jiang').dataset.persisted, 'false')
   assert.equal(storage.get('dshw-role'), 'default', '临时显示不能写成持久皮肤')
   assert.equal(ctx.__DSHW_INITIAL_ROLE_ID__, 'default')
-  assert.equal(ids.get('agy-autoresume-btn').textContent, '周重置续跑：关')
-  assert.equal(ids.get('agy-autoresume-status').textContent, '已关闭 · 待续跑 3 个（就绪 1 个） · 最近：等待窗口')
-  assert.equal(ids.get('agy-pricing-total').textContent, '今日 1.25Mtoks / 估算 $0.12')
-  const table = ids.get('agy-pricing-tbody').innerHTML
-  for (const text of ['Model &lt;One&gt;', '$1.25', '$0.125', '$2.5', '1.25Mtoks ($0.12)']) assert.ok(table.includes(text), '定价表缺少 ' + text)
   assert.equal(await run('__waitForHydration(80)'), true, '已水合的页面无需等待超时')
   assert.equal(calls.fetch, 0)
 })
 
-test('启动路径：connect 后 80ms 内到达 ontoolresult 即跳过全部首屏请求；未水合时六路回退并发而非串行瀑布', async () => {
+test('启动路径：connect 后 80ms 内到达 ontoolresult 即跳过全部首屏请求；未水合时四路回退并发而非串行瀑布', async () => {
   const hot = createPanelRuntime()
   const hotCalls = hot.calls
   hot.ctx.xt.connect = async () => { await new Promise((resolve) => setTimeout(resolve, 5)); hot.ctx.xt.ontoolresult({ structuredContent: SNAPSHOT }) }
   hot.ctx.xt.getHostContext = () => ({})
   hot.ctx.xt.getHostCapabilities = () => ({ message: true })
-  hot.run(hot.ui.slice(hot.ui.indexOf('async function IC()'), hot.ui.indexOf('const __arBtn=', hot.ui.indexOf('async function IC()'))))
+  const icStart = hot.ui.indexOf('async function IC()')
+  const icEnd = hot.ui.indexOf('IC();})();', icStart)
+  hot.run(hot.ui.slice(icStart, icEnd))
   await hot.run('IC()')
-  assert.equal(hotCalls.fetch, 0, '热启动不应再调用 nw/balance/models/roles/pilot/auto-resume 路由')
+  assert.equal(hotCalls.fetch, 0, '热启动不应再调用 nw/balance/roles/pilot 路由')
   assert.equal(hot.ctx.__hydratedFromToolResult, true)
   assert.equal(hotCalls.pilotWatch, 1, '水合后只启动一个派单轮询')
   assert.equal(hotCalls.intervals.length, 1)
   assert.equal(hotCalls.intervals[0].ms, 30000)
   assert.ok(hotCalls.boot >= 1)
   assert.equal(hot.ids.get('agy-status-pill').textContent, '5小时 72.5% / 本周 60.0% / 今日 1.25Mtoks')
-  assert.equal(hot.ids.get('agy-autoresume-status').textContent.includes('待续跑 3 个'), true)
   const cold = createPanelRuntime()
-  cold.run(hot.ui.slice(hot.ui.indexOf('async function IC()'), hot.ui.indexOf('const __arBtn=', hot.ui.indexOf('async function IC()'))))
-  const names = ['nw', '__syncBal', '$_', '__syncRolesOnly', '__syncPilotNow', '__syncAr']
+  cold.run(hot.ui.slice(icStart, icEnd))
+  const names = ['nw', '__syncBal', '__syncRolesOnly', '__syncPilotNow']
   const gates = {}
   for (const name of names) {
     const gate = deferred(); gates[name] = gate
@@ -376,7 +370,7 @@ test('启动路径：connect 后 80ms 内到达 ontoolresult 即跳过全部首�
   cold.ctx.rw = () => {}
   const start = cold.run('IC()')
   await flushTasks()
-  assert.deepEqual([...cold.calls.started].sort(), [...names].sort(), '未水合时六个首屏回退请求应同时发起')
+  assert.deepEqual([...cold.calls.started].sort(), [...names].sort(), '未水合时四个首屏回退请求应同时发起')
   for (const name of names) gates[name].resolve('ok')
   await start
   assert.equal(cold.calls.pilotWatch, 1)

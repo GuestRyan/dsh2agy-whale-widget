@@ -23,10 +23,8 @@ description: >-
    - 切换皮肤后自动持久化至 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`，跨重启与新开窗口自动保留。
    - 联动 `agy-dsh-pilot`：当当前选择皮肤为 **`默认`** 且已派发任务至 DSH 运行中时，悬浮挂件自动切换为 **`猫骑江`**，全部 DSH 任务结束后自动恢复为 **`默认`**；其他皮肤不受影响。
    - **Gemini 模型元素 BB 发夹**：仅在 Gemini 元素模型（`H` / `He` / `C` / `Ne` / `Ar`）下于全部皮肤头顶佩戴对应配色的二次元亚克力 BB 夹，其他厂商模型自动隐藏；支持在挂件菜单与控制面板开关。
-4. **周额度重置自动续跑（`auto-resume-state.json`）**：
-   - 分别跟踪 `gemini.weekly` 与 `thirdParty.weekly` 重置窗口，并扫描近 7 天 `transcript.jsonl` 中因 `individual quota reached` 停止的对话。
-   - 重置后在页面空闲时优先点击错误区域原生继续/重试按钮，兜底向输入框填入提示词（默认 `'继续'`）发送；具备同事件去重、5 分钟会话冷却与单次重置最多 5 任务限制。
-   - 可在挂件 ☰ 菜单、Sidecar 状态页与 MCP 控制面板随时切换开关或点击「立即检测」。
+4. **周额度重置自动续跑**：
+   - 已剥离至 `dsh2agy-native-panels`「面板设置 → 神奇功能」栏统一托管，挂件菜单与面板不再保留重复开关。
 
 ## Antigravity 6 款模型按词元（Token）定价表（USD / 百万词元，输出含思考）
 
