@@ -52,7 +52,6 @@ function xjTryStart(force) {
 }
 try {
   if (!window.__XJ_MOUNT_ANYWHERE__ && !xjIsChatRoot(document.getElementById('root'))) {
-    // 尚未渲染：MutationObserver 无限等待（v739 去掉原来的「5 秒死线」）。
     
     // 慢启动机器、或页面最小化时定时器被浏览器节流，都会让"第一次没赶上"变成
     
@@ -81,9 +80,6 @@ function xjInit() {
 if (window.__xiaojiangInit) return
 window.__xiaojiangInit = true
 
-// ===== 音效播放（v745：Web Audio + 预解码 + 同步起播 + 可调衔接）=====
-// 目标：既要 0.3.0 那种"贴手"的响应，又不让 macOS 把音效注册进系统「正在播放」（Touch Bar 播放条 + 卡顿）。
-// 之前 0.3.3~0.3.7 换成 Web Audio 后手感变钝，不是引擎的问题，而是丢了四样里的三样：
 //   ① 垫片的 preload='auto' 只是占位 → 不预取、不解码 → 第一次点按要现 fetch+decode；
 //   ② 垫片没有 duration、currentTime 也不前进 → 点按退化成 onended 兜底「按压音放完才接松开音」；
 //   ③ 起播要经过一次 Promise/微任务。
@@ -114,7 +110,6 @@ function xjAudioIdleArm() {
     xjAudioSuspendT = setTimeout(function () { xjAudioSuspendT = null; xjAudioSuspendNow() }, AntigravityW_AUDIO_IDLE_MS)
   } catch (err) {}
 }
-// 音效是否被**显式**关掉（v753 的显式开关）。这里刻意用 typeof 保护：
 // 本文件经常被离线自检按片段切出来单独 eval（例如只切「音频垫片 + applySoundSet」那段），
 // 那些沙箱里不一定声明了 soundOn —— typeof 对未声明的标识符是安全的，裸引用会直接抛
 // ReferenceError 把整段沙箱打断。真机上 soundOn 一定存在，行为不受影响。
@@ -135,7 +130,6 @@ function xjAudio() {
 }
 var xjAudioBuffers = {} // url -> Promise<AudioBuffer>（同一片段不重复下载/解码）
 var xjAudioDecoded = {} // url -> AudioBuffer（解码完成后**同步可读**：起播走同步路径的关键）
-// v752：音频失败**必须看得见**。原来所有 fetch/decode 失败都被 `.catch(function(){})` 吞掉，
 // 于是"没声音"在控制台里一点痕迹都没有，只能靠猜。现在每个 URL 只 warn 一次，
 
 var xjAudioLastErr = null
@@ -151,7 +145,6 @@ function nowMs() { try { return (typeof performance !== 'undefined' && performan
 function xjAudioBuffer(url) {
   if (!url) return Promise.reject(new Error('empty url'))
   if (!xjAudioBuffers[url]) {
-    // v752：改 no-store。原来用 force-cache —— 万一某个中间层把一次空的 204 缓存住，
     // 之后每次点按都会复用它（表现就是"永久没声音，重启也没用"）。我们本来就有内存解码缓存，
     // 不会因此重复下载。
     xjAudioBuffers[url] = fetch(url, { cache: 'no-store' })
@@ -253,7 +246,6 @@ function xjSound(url) {
   function beginWithBuffer(c, buf, delay) {
     try {
       if (!el._gain) { el._gain = c.createGain(); el._gain.connect(c.destination) }
-      // v859：GainNode 支持 >1 的增益 ⇒ 这里的上限放到 2（= 200%）；<audio> 那条回落路径仍会被浏览器截到 1
       el._gain.gain.value = Math.max(0, Math.min(2, Number(el.volume) || 0))
       var src = c.createBufferSource()
       src.buffer = buf
@@ -269,7 +261,6 @@ function xjSound(url) {
       var dur = Math.max(0.001, buf.duration)
       src.start(delay > 0 ? c.currentTime + delay : 0, Math.max(0, el._offset) % dur)
     } catch (err) {
-      // v749：起播抛异常（例如 AudioContext 已关闭、offset 越界）以前被完全吞掉 → 表现为"没声音但无任何报错"
       xjAudioWarn(el && el._url, err)
     }
   }
@@ -289,7 +280,6 @@ function xjSound(url) {
       if (token !== el._token) return // 期间被重播/暂停/换源 → 丢弃这次
       beginWithBuffer(c, buf, delay)
     }).catch(function () {
-      // v752：首选路由取不到音频时，自动换另一条路由重试一次（两条互为备胎）。
       // 只在失败路径上跑，不影响正常点按的同步起播时序。
       if (!el._alt || el._url !== tryUrl || token !== el._token) return
       var alt = el._alt
@@ -303,16 +293,14 @@ function xjSound(url) {
   el.play = function () { return startSound(0) }
   el.playAt = function (delaySec) { return startSound(delaySec) }
   el.pause = function () { xjSoundStop(el) }
-  // v752：备用路由（首选失败时自动切过去）；由 applySoundSet/playTaskEndGroupClick 填
   el._alt = ''
-  xjPreviewTrack(el) // v766：只在试听期间登记（见上面的试听名单）
+  xjPreviewTrack(el)
   return el
 }
 
 // 自动播放策略：AudioContext 初始是 suspended，要有一次用户手势才能出声；任务结束音不是手势触发的，
 // 所以挂一次性解锁（首次点击/按键后移除）。
 
-//   光标跳到最前端"（0.3.16/0.3.17 均复现，卸载即恢复）。我们能做的、也是最有把握的一条，是
 //   让挂件在 composition 期间**完全不碰 DOM、不做重活**：往 document.body 挂节点会触发布局，
 //   而首次按键同步创建/预热 AudioContext 也会让组字被打断。所以：
 //   ① 记录 composition 状态，组字中的 keydown 不解锁音频；
@@ -361,8 +349,6 @@ var IMG_URL = '/xiaojiang/image.png?v=2'
 var GIF_URL = '/xiaojiang/rua.gif'
 var BUBBLE_URL = '/xiaojiang/bubble.json'
 
-// ===== v815：自定义泡泡框 —— 常量必须在**泡泡构建之前**就绪 =====
-// ⚠️ 血的教训（v815 首版把这些常量写在 13000 行附近，而泡泡在 12600 行就调渲染器了）：
 //    初始化时 FRAME_CLASSIC_SMALL 还是 undefined ⇒ `FRAME_CLASSIC_SMALL[0]` 抛错 ⇒
 //    **整个 IIFE 挂掉、挂件直接消失**（用户实测"插件消失了"）。所以常统一放在文件前部；
 //    渲染器另有"永不致命"兜底：任何异常都退化成 FRAME_CLASSIC_MARKUP。
@@ -382,7 +368,6 @@ var FRAME_CLASSIC_MARKUP = '<svg viewBox="0 0 1026 700" preserveAspectRatio="xMi
   '<ellipse class="xj-b1" cx="352" cy="561" rx="37.5" ry="26" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>' +
   '<ellipse class="xj-b2" cx="442" cy="646" rx="24.5" ry="18" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>' +
   '</svg>'
-// ===== v823（P2）：另外两个内置预设的几何 + 槽位几何工具 =====
 // ⚠️ 这一段是**只新增**：上面 classic 那三行字符串一个字都没动（P0 的逐字符一致是硬约束）。
 // ⚠️ 常量放在文件前部、并且"首次用到才生成"（自愈式缓存的写法见 framePresetBoxD）——
 //    因为渲染器在初始化期（泡泡构建）就会被调用，晚赋值的 var 在那里还是 undefined。
@@ -473,7 +458,6 @@ function frameClampNum(v, a, b) {
 }
 // 拖动偏移的钳制（决策 5）：形状**至少 30% 可见** —— 也就是"与画布的重叠 ≥ 自身尺寸的 30%"。
 // 推导：重叠宽 = min(x+dx+w, 画布宽) - max(x+dx, 0) ≥ 0.3w ⇒ dx ∈ [-x-0.7w, 画布宽-x-0.3w]。
-// v841（用户要求）：**图片**槽位不夹取 —— 允许把它拖到画框外（实机也不裁剪，想摆哪就摆哪）。
 //   矢量形状仍按下面的规则夹在可显示范围内。
 function frameClampSlotOffsetFor(slot, box, dx, dy) {
   try {
@@ -482,7 +466,6 @@ function frameClampSlotOffsetFor(slot, box, dx, dy) {
   return frameClampSlotOffset(box, dx, dy)
 }
 function frameClampSlotOffset(box, dx, dy) {
-  // v837（用户要求）：形状必须**完全留在可显示范围**（1026x700 画布）里。
   //   以前只要求"至少 30% 可见"⇒ 拖到最左/最右时形状有一大半跑到画布外，预览里（svg 视口会裁剪）
   //   看上去就是"被截断显示"。现在最左/最右都正好贴边（形状比画布还大才退化到居中）。
   //   注意：只在**编辑器拖动/输入**时夹取，不改渲染 —— 老配置里已有的越界位移照旧按原样渲染。
@@ -521,7 +504,6 @@ function frameBigTransform(slot) {
 //   宿主那一份仍是最终闸门（PUT 白名单），两份都要在探针里有负样本。
 function frameSvgClean(code) {
   var TAGS = ['path', 'ellipse', 'circle', 'rect', 'polygon', 'polyline', 'g']
-  // ⚠️ v828：补上 `r`（`<circle>` 的半径）。它是白名单标签却漏了属性 ⇒ 用户写 `<circle r="30"/>` 会被剥成
   //   `<circle cx cy/>`（等于画不出来），而"标签放行、属性漏放"这种缺口从外面看只是"我写的东西没效果"。
   var ATTRS = ['d', 'points', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height', 'fill', 'stroke',
     'stroke-width', 'stroke-dasharray', 'stroke-linejoin', 'stroke-linecap', 'transform', 'opacity', 'fill-opacity', 'stroke-opacity']
@@ -535,7 +517,6 @@ function frameSvgClean(code) {
       var t = String(tag)
       if (TAGS.indexOf(t) < 0) return ''
       var closing = /^<\s*\//.test(m0)
-      // ⚠️ v823：**必须保住自闭合的斜杠**。原来（P0 首版）一律重新拼成 `<tag …>`，
       //   而内联 SVG 里 `<path>` 不是空元素 ⇒ HTML 解析器会把后面的兄弟节点塞进它里面
       //   （`<path a/><path b/>` 变成 path a > path b，SVG 不渲染 path 的子节点 ⇒ 第二个形状直接消失）。
       //   多形状自定义代码是 P2 才引入的用法，所以这个坑到 P2 才暴露。
@@ -563,7 +544,6 @@ function frameSvgClean(code) {
 
 var css = [
   '.xj-root{position:fixed;right:0;bottom:0;--xj-scale:1;--xj-base:clamp(122px,calc(min(250px,min(100vw,100vh) * 0.28) * var(--xj-scale)),625px);width:var(--xj-base);height:var(--xj-base);pointer-events:none;user-select:none;-webkit-user-select:none;z-index:9999;font-family:inherit;transition:left .16s ease,top .16s ease,transform .3s ease}',
-  // v634 移动端:去掉浏览器「点击高亮」方块——它画在可点元素的矩形包围盒上,
   // 泡泡的内联 SVG 形状尤其明显;同时禁掉 iOS 长按系统菜单/放大镜。
   
   'html [class*="xj-"],html [class*="xj-"] *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}',
@@ -572,7 +552,6 @@ var css = [
   '.xj-body{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:50% 100%;transition:transform .22s cubic-bezier(.34,1.56,.64,1)}',
   
   
-  // 事件直接进入 iframe 自己的文档，主文档收不到 ⇒ 鲸鱼身体失联（点不动、拖不动，只有 ☰ 能用）。
   // 代价是 img 的**矩形**（含透明边距）会吞掉点击 → 由 setupHitTest() 用命中图的**凸包**做 clip-path
   // 裁掉透明区（凸包包含全部不透明像素，不会裁到角色本身），"点到透明处穿透到下层"的行为得以保留。
   '.xj-img{position:absolute;right:0;bottom:0;width:59.45%;height:59.45%;display:block;pointer-events:auto;-webkit-user-drag:none;user-select:none;object-fit:contain;object-position:right bottom}',
@@ -588,7 +567,6 @@ var css = [
   // 拖动期间握点相对挂件固定，让整个盒接过指针以保持 grabbing（类由按下时加、endDrag 摘）
   '.xj-root.xj-dragging .xj-body{pointer-events:auto;cursor:grabbing}',
   '.xj-pop{position:absolute;left:0;top:0;width:100%;aspect-ratio:1026/700;pointer-events:none;z-index:1;--xj-u:calc(var(--xj-base) / 1026)}',
-  // v822：形状专属容器（只在它里面重画 ⇒ 内容与动图不受影响）；铺满泡泡并排在最底层
   '.xj-shapewrap{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}',
   // 纵深防御：泡泡容器必须透明，形状由内部 SVG 绘制；用 !important 压掉外部
   // 插件“类名子串匹配”选择器（如 aqua 的 [class*=bubble]）注入的玻璃/边框样式
@@ -602,14 +580,12 @@ var css = [
   'html .xj-root,body .xj-root{background:transparent !important;background-image:none !important;border:0 !important;outline:0 !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;filter:none !important}',
   'html .xj-root::before,html .xj-root::after{content:none !important;background:transparent !important;background-image:none !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
   '.xj-pop svg{display:block;width:100%;height:100%;pointer-events:none}',
-  // v829（真机反馈"图片泡泡点了不跳转"）：命中判定必须覆盖**所有**形状元素，不能只写 path/ellipse。
   
   //   （事件再冒泡到 bubbleBox 的 click ⇒ bubbleNext()）。而图片模式画的是 `<image>`、自定义代码还可能画
   //   `<circle>/<rect>/<polygon>/<polyline>/<g>` —— 这些当时没被覆盖 ⇒ 整个泡泡**没有可点区域** ⇒
   //   点击穿到下面的页面、翻页失效。改成 `svg *` 一次覆盖全部（以后新增标签也不会再漏）。
   '.xj-pop svg *{pointer-events:none;cursor:pointer}',
   '.xj-pop.xj-pop-open svg *{pointer-events:visiblePainted}',
-  // v830（用户要求）：图片**自己不吃指针** —— 图片的矩形（含透明边角）不该拦点击。
   //   图片模式会额外画一层"只做命中、看不见"的形状（fill-opacity 极小），由它决定哪块区域算泡泡：
   //   形状轮廓内可点（翻页），轮廓外的透明角落穿透到下面的页面。放在 `svg *` 之后 ⇒ 顺序上覆盖它。
   '.xj-pop svg image,.xj-pop.xj-pop-open svg image{pointer-events:none}',
@@ -630,9 +606,7 @@ var css = [
   
   // 内容(任意行数/字号)由 justify-content:center 整体居中，不随字体度量漂移。
   '.xj-text .xj-trow{flex:0 0 auto;margin:calc(var(--xj-u) * 2) 0}',
-  // v838（用户报"安全区变窄不会让文字换行"）：**只有**用了自定义文字安全框的框才允许换行
   //   （内置经典框不挂这个类 ⇒ 历史外观不受影响；安全区本来就只管自定义框）
-  // v844（用户要求）：**安全区优先限制左右，不限制上下** ——
   //   ① 宽度 = 安全区宽度（硬约束）：任何一行超出就换行；
   //   ② 高度不再当盒子用（`height:auto !important` 盖掉内联高度）⇒ 行数变多时文字层自己变高，
   //      而它仍然是"以安全区中心为中心"（top=安全区中心 + translate(-50%,-50%)）⇒ 视觉上上下都长出来，不会被截。
@@ -640,7 +614,6 @@ var css = [
   
   //   高度仍然是 auto —— 行数变多时以安全区中心为基准上下对称长出来）
   '.xj-textsafe{white-space:normal;overflow:visible;max-height:none;height:auto !important}',
-  // v845（用户确认）：**只在词间/标点处换行，不拆数字** ⇒ 只用 white-space:normal（不再 anywhere/break-word）
   '.xj-textsafe .xj-trow,.xj-textsafe .xj-label,.xj-textsafe .xj-amount,' +
   '.xj-textsafe .xj-period,.xj-textsafe .xj-hint,.xj-textsafe .xj-wrap{' +
   'white-space:normal;word-break:normal;overflow-wrap:normal;max-width:100%}',
@@ -663,6 +636,8 @@ var css = [
   '@keyframes xjAgySlowBlink{0%,100%{opacity:1}50%{opacity:0.25}}',
   '.xj-agy-pill{position:absolute;right:2px;bottom:0;z-index:3;display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:500;line-height:1.35;max-width:245px;overflow:hidden;white-space:nowrap;pointer-events:auto;cursor:pointer;background:rgba(15,23,42,0.82);color:#f8fafc;border:1px solid rgba(255,255,255,0.14);box-shadow:0 3px 10px rgba(0,0,0,0.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .15s ease,opacity .15s ease,background .15s ease;font-family:"Google Sans Flex","Noto Sans SC",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}',
   '.xj-agy-pill:hover{background:rgba(30,41,59,0.94)}',
+  '@keyframes xjAgyRefreshFlash{0%{opacity:1;filter:blur(0px)}50%{opacity:0.28;filter:blur(3px)}100%{opacity:1;filter:blur(0px)}}',
+  '.xj-agy-pill.xj-agy-refreshing{animation:xjAgyRefreshFlash 0.56s linear 1;will-change:opacity,filter}',
   '.xj-root.xj-left .xj-agy-pill{transform:scaleX(-1)}',
   '.xj-agy-pct-green{color:#34d399}',
   '.xj-agy-pct-blue{color:#60a5fa}',
@@ -729,11 +704,9 @@ var css = [
   '.xj-sound:hover{background:rgba(32,49,112,.16)}',
   '.xj-check{width:16px;height:16px;accent-color:#203170;cursor:pointer;flex:0 0 auto}',
   '.xj-menu-sep{height:1px;background:rgba(32,49,112,.25);margin:6px 0}',
-  // v790（用户要求）：菜单底部版本小字 —— 在"最下方按钮 ↔ 菜单底边"这段空隙里**居中**（用户第三次微调）。
   //   ⚠️ 高度守恒：这段空隙原本就是 15px（按钮 margin-bottom 5 + 菜单 padding-bottom 10）。
   //   现在**整段空隙都交给这一行**（行高 15px ⇒ 文字在空隙内垂直居中），
   //   按钮 margin-bottom 5 → 0、菜单 padding-bottom 10 → 0 ⇒ 0 + 0 + 15 = 15，**菜单总高逐像素不变**。
-  // ⚠️ v817 修复（用户实测"点泡泡的带底色块却进了版号菜单"）：
   
   //   而为了让版号可点把它显式设成 `auto` ⇒ **菜单看不见时这一行仍在抢点击**：
   //   泡泡（尤其带底色/峰谷那种块）只要盖到它的屏幕位置，点击就被它吃掉 ⇒ 泡泡不翻页、反而打开版号面板。
@@ -741,8 +714,6 @@ var css = [
   '.xj-ver{height:15px;line-height:15px;font-size:9px;text-align:center;color:#203170;opacity:.5;pointer-events:none;user-select:none;overflow:hidden;white-space:nowrap;margin:0}',
   '.xj-menu.xj-menu-open .xj-ver{pointer-events:auto;cursor:pointer}',
   '.xj-menu.xj-menu-open .xj-ver:hover{opacity:.85;text-decoration:underline}',
-  // v793（用户要求）：点版号弹出的「关于 / 自检」子视图 —— 与「用量记录」同款（占满按钮上方区域、内部滚动）
-  // v795：整体重排（更紧凑）并补上滚动手感/滚动条，观感向记账子菜单看齐
   '.xj-about{display:none;height:100%;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;padding:0 4px 10px 2px;color:#203170;font-size:12px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:rgba(32,49,112,.3) transparent}',
   '.xj-about::-webkit-scrollbar{width:6px}',
   '.xj-about::-webkit-scrollbar-track{background:transparent}',
@@ -754,7 +725,6 @@ var css = [
   '.xj-about-badge-dev{background:rgba(224,67,63,.14);color:#a52724}',
   '.xj-about-badge-ver{background:rgba(32,49,112,.14);opacity:1}',
   '.xj-about-hr{border-top:1px solid rgba(32,49,112,.22);margin:5px 0 2px}',
-  // v798（用户要求）：整节（标题+内容）包一层容器；v799 改为**只有鼠标停在标题行（含复制按钮那一行）**时，
   //   整节才出现淡底色 —— 用「标题行 hover 触发紧随其后的内容块」实现（`+` 相邻兄弟选择器），
   //   这样不用 :has（兼容性更好），也彻底去掉了原先那条左侧竖条。
   '.xj-about-secwrap{border-radius:7px;transition:background .15s ease}',
@@ -765,20 +735,16 @@ var css = [
   '.xj-about-sect{flex:0 0 auto;opacity:.9;transition:opacity .15s ease,letter-spacing .15s ease}',
   '.xj-about-sec:hover .xj-about-sect{opacity:1;letter-spacing:.25px}',
   '.xj-about-secacts{display:flex;align-items:center;gap:4px;flex:0 0 auto}',
-  // v798：节标题的复制按钮再小一点；v801：默认**隐藏**（opacity 0），鼠标到标题行才显示
   '.xj-about-iconbtn{border:1px solid rgba(32,49,112,.28);border-radius:5px;background:rgba(32,49,112,.05);color:#203170;font-size:10px;font-weight:500;padding:0 3px;line-height:14px;cursor:pointer;opacity:0;transition:opacity .15s ease,background .15s ease}',
   '.xj-about-iconbtn:hover{background:rgba(32,49,112,.16)}',
   '.xj-about-sec:hover .xj-about-iconbtn{opacity:1}',
   '.xj-about-iconbtn-mark{border:0;background:transparent;font-size:11px;padding:0 1px}',
-  // v802：这两行（自检 / 检查更新）可点即刷新，但**不复制**（v805 起去掉行尾的 ↻ 图标）
   '.xj-about-actrow{cursor:pointer}',
   '.xj-about-actrow:hover{background:rgba(32,49,112,.07)}',
   '.xj-about-actrow:active{background:rgba(32,49,112,.13)}',
-  // v799：顶行的刷新按钮 = 小圆形箭头图标（无边框、无文字）
   '.xj-about-refresh{margin-left:0;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:5px;background:transparent;color:#203170;opacity:.6;cursor:pointer;transition:opacity .15s ease,background .15s ease,transform .25s ease}',
   '.xj-about-refresh:hover{opacity:1;background:rgba(32,49,112,.12)}',
   '.xj-about-refresh:active{transform:rotate(180deg)}',
-  // v800：菜单内的复制提示浮条（贴在菜单可视区底部，菜单外不弹任何东西）
   '.xj-about-flash{position:absolute;left:50%;bottom:9px;transform:translateX(-50%) translateY(6px);z-index:6;max-width:88%;box-sizing:border-box;padding:4px 10px;border-radius:8px;background:#fff;border:1px solid rgba(32,49,112,.35);box-shadow:0 6px 16px rgba(15,25,60,.18);color:#203170;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease}',
   '.xj-about-flash-on{opacity:1;transform:translateX(-50%) translateY(0)}',
   '.xj-about-body{display:block}',
@@ -907,7 +873,6 @@ var css = [
   '.xj-snapfliprow{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;margin:0 0 12px;color:#203170}',
   '.xj-snapbtns{display:flex;gap:10px;justify-content:center}',
   '.xj-snapbtn{border:none;border-radius:6px;padding:6px 18px;font-size:13px;cursor:pointer}',
-  // v652 图片/随机图片编辑窗里的「上传图片」行:水平居中 + 上下留白(原来直接贴在容器上,既没居中也没边距)
   '.xj-uproll{display:flex;justify-content:center;margin:10px 0}',
   '.xj-snapbtn-ok{background:#203170;color:#fff}',
   '.xj-snapbtn-ok:hover{background:#2f4488}',
@@ -920,9 +885,7 @@ var css = [
   '.xj-bubsec{font-size:12px;color:#9fb0d9;margin:10px 0 6px;text-align:left;border-top:1px solid rgba(32,49,112,.12);padding-top:8px}',
   '.xj-bubsec-first{border-top:none;margin-top:2px;padding-top:0}',
   '.xj-bubrow{display:flex;align-items:center;gap:6px;margin:4px 0;padding:4px;border:1px solid rgba(32,49,112,.16);border-radius:8px;background:#f8fafd}',
-  // v635 触摸端自研拖拽:被拖的行浮起(桌面原生拖拽不走这个类)
   '.xj-bubrow.xj-row-dragging{position:relative;z-index:3;opacity:.92;box-shadow:0 8px 18px rgba(15,23,42,.28);transition:none}',
-  // v639 W2「编辑第n次点击内容」触摸端自研拖拽:被拖的模块块/行手柄/调色板 chip 浮起
   '.xj-pv-dragging{position:relative;z-index:4;opacity:.92;box-shadow:0 6px 14px rgba(15,23,42,.25);transition:none}',
   '.xj-bubchip{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;height:44px;border:1px dashed rgba(32,49,112,.35);border-radius:8px;background:#fff;color:#203170;font-size:12px;overflow:hidden;cursor:pointer}',
   '.xj-bubkind{width:96px;flex:0 0 auto;border:1px solid rgba(32,49,112,.4);border-radius:6px;background:#fff;color:#203170;font-size:12px;padding:3px 2px;cursor:pointer}',
@@ -969,20 +932,15 @@ var css = [
   '.xj-ficonbtn:hover{background:rgba(32,49,112,.12);color:#203170}',
   '.xj-ficonbtn-off{opacity:.28;cursor:default}',
   '.xj-ficonbtn-off:hover{background:transparent;color:rgba(32,49,112,.62)}',
-  // v829：下拉改成卡片网格（用户样图）—— 顶部通栏「＋」+ 下面的卡片网格
   '.xj-fadd{margin:4px 4px 6px;padding:4px;border:1px dashed rgba(32,49,112,.5);border-radius:8px;text-align:center;font-size:15px;line-height:1.1;color:#3a56a8;cursor:pointer;font-weight:700}',
   '.xj-fadd:hover{background:rgba(32,49,112,.07)}',
-  // v831（用户样图）：卡片**放大**、一排最多三个；默认只看缩略图，**悬浮**才出现"名字胶囊 + 图标脚"
-  // v838（用户要求）：下拉出现时要有一段过渡（淡入 + 轻微下滑）
   '@keyframes xjMenuIn{0%{opacity:0;transform:translateY(-5px)}100%{opacity:1;transform:none}}',
-  // v850（用户要求）：收起也要有过渡，别只有展开有（不然一开一关节奏不协调）。
   
   //   动画结束后再由 JS 摘掉这个类、真正隐藏。
   '@keyframes xjMenuOut{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}',
   '.xj-framemenu.xj-rgbopen{animation:xjMenuIn .16s ease-out}',
   '.xj-framemenu.xj-rgbclosing{display:block;animation:xjMenuOut .14s ease-in forwards}',
   '.xj-fgrid{display:flex;flex-wrap:wrap;gap:8px;padding:0 6px 6px;max-width:392px}',
-  // v832（用户澄清）：卡片**高度固定不变**，悬浮只是从**上下各盖一条**（名称 / 按钮），不是把卡片撑高
   '.xj-fcard{position:relative;width:122px;height:96px;box-sizing:border-box;border:2px solid #f6c3d4;border-radius:14px;overflow:hidden;cursor:pointer;background:#fff}',
   '.xj-fcard:hover{border-color:#f2a9c1}',
   '.xj-fcard-on{border-color:#203170}',
@@ -990,7 +948,6 @@ var css = [
   '.xj-fcard .xj-fthumb{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:0;background:rgba(32,49,112,.06);overflow:hidden}',
   '.xj-fcard .xj-fthumb svg{display:block;width:100%;height:100%}',
   // 悬浮：顶部盖一条白底名称（盖住缩略图上沿），底部盖一条按钮栏（盖住下沿）
-  // v834（用户要求）：这两条出现的**过程也要有过渡** —— 用 opacity/visibility/transform 而不是 display 切换
   //   （display 切换没法过渡），名称自上而下淡入、按钮栏自下而上淡入，各 .16s。
   '.xj-fcardname{position:absolute;left:0;right:0;top:0;background:#fff;border-radius:0;text-align:center;font-size:11.5px;line-height:1.6;color:#203170;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 1px 3px rgba(32,49,112,.16);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .16s ease,transform .16s ease,visibility .16s ease}',
   // 按钮**自动等间距**（space-evenly：四个按钮 + 左右边距一起均分）
@@ -999,14 +956,12 @@ var css = [
   '.xj-fcard .xj-facts{display:contents}',
   '.xj-fcard .xj-ficonbtn{width:20px;height:20px}',
   '.xj-fcard .xj-ficonbtn svg{width:15px;height:15px}',
-  // 复制出来的新卡片要有"进场"过渡（用户要求）；v834：时间从 .34s 收到 .2s（原来偏长）
   '@keyframes xjFcardIn{0%{opacity:0;transform:scale(.86)}60%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}',
   '.xj-fcard-new{animation:xjFcardIn .2s ease-out}',
   // 触发按钮：文字居中、▾ 右对齐（用户要求）
   '.xj-framebtn{padding-right:22px !important}',
   '.xj-framebtntext{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   '.xj-framebtnarrow{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:10px;opacity:.75}',
-  // ===== v823（P2）：泡泡框编辑器（新建/编辑/另存为）=====
   
   '.xj-framemask{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:20500;display:flex;align-items:center;justify-content:center;color-scheme:light}',
   '.xj-framecard{background:#fff;border-radius:12px;padding:14px 16px;width:560px;max-width:94vw;box-shadow:0 10px 30px rgba(0,0,0,.3);color:#203170;box-sizing:border-box;max-height:92vh;overflow-y:auto;overflow-x:hidden;text-align:left}',
@@ -1025,14 +980,11 @@ var css = [
   '.xj-feslot.xj-feslot-on{background:#203170;color:#fff;border-color:#203170}',
   '.xj-feslot.xj-feslot-off{opacity:.45;text-decoration:line-through}',
   '.xj-feattrs{flex:1 1 240px;min-width:200px}',
-  // v855：「内容显示范围与位移」这一栏的外壳（块级 + 满宽）以及它里面两块都撑满
   '.xj-fesafewrap{display:block;width:100%;box-sizing:border-box}',
-  // v857（用户要求）：切换「SVG代码 / 图片导入」、以及「外观」这一节出现时都要有过渡
   '@keyframes xjFeIn{0%{opacity:0;transform:translateY(-4px)}100%{opacity:1;transform:none}}',
   '.xj-fefade > *{animation:xjFeIn .2s ease-out both}',
   '.xj-fesafewrap > div,.xj-fesafewrap .xj-menu-row{width:100%;box-sizing:border-box}',
   '.xj-ferow{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:12px;color:#203170;flex-wrap:wrap}',
-  // v853：标签列统一 64px —— 「文字默认色」「内容显示范围」这类长标签以前会把整行撑宽/换行，
   //   导致同一节里各行的输入起点不齐、右侧留白忽大忽小。
   '.xj-felab{flex:0 0 64px;color:#203170}',
   '.xj-fenum{width:56px;box-sizing:border-box;border:1px solid rgba(32,49,112,.4);border-radius:6px;background:#fff;color:#203170;font-size:12px;padding:3px 6px}',
@@ -1168,7 +1120,6 @@ var css = [
   // 新增跑马灯:墨韵黑白 / 靛蓝夜曲(文字·内层文字·菜单)
   '.xj-trow.xj-rgb-ink,.xj-trowtx.xj-rgb-ink,.xj-qcolmenu .xj-rgbopt.opt-ink{background-image:linear-gradient(90deg,rgb(20,20,20),rgb(80,80,80),rgb(140,140,140),rgb(200,200,200),rgb(250,250,250),rgb(250,250,250),rgb(200,200,200),rgb(140,140,140),rgb(80,80,80),rgb(20,20,20))}',
   '.xj-trow.xj-rgb-indigo,.xj-trowtx.xj-rgb-indigo,.xj-qcolmenu .xj-rgbopt.opt-indigo{background-image:linear-gradient(90deg,rgb(32,49,112),rgb(52,76,146),rgb(74,102,180),rgb(100,126,210),rgb(130,132,224),rgb(130,132,224),rgb(100,126,210),rgb(74,102,180),rgb(52,76,146),rgb(32,49,112))}',
-  // v770 新增跑马灯:火红烈焰(深绯红→橙→白热芯) / 警示橙黄(高饱和橙→警示黄)
   '.xj-trow.xj-rgb-blaze,.xj-trowtx.xj-rgb-blaze,.xj-qcolmenu .xj-rgbopt.opt-blaze{background-image:linear-gradient(90deg,rgb(150,15,25),rgb(200,30,30),rgb(240,70,25),rgb(255,130,30),rgb(255,200,60),rgb(255,240,170),rgb(255,200,60),rgb(255,130,30),rgb(240,70,25),rgb(200,30,30),rgb(150,15,25))}',
   '.xj-trow.xj-rgb-amber,.xj-trowtx.xj-rgb-amber,.xj-qcolmenu .xj-rgbopt.opt-amber{background-image:linear-gradient(90deg,rgb(230,90,0),rgb(255,140,0),rgb(255,180,0),rgb(255,215,40),rgb(255,240,120),rgb(255,215,40),rgb(255,180,0),rgb(255,140,0),rgb(230,90,0))}',
   // 文字底色(圆角矩形底层):跑马灯底色与文字颜色/文字跑马灯不互相占用,底色铺在文字下方
@@ -1189,7 +1140,6 @@ var css = [
   // 新增跑马灯底色:墨韵黑白 / 靛蓝夜曲
   '.xj-trow.xj-bgrgb-ink{background-image:linear-gradient(90deg,rgb(20,20,20),rgb(80,80,80),rgb(140,140,140),rgb(200,200,200),rgb(250,250,250),rgb(250,250,250),rgb(200,200,200),rgb(140,140,140),rgb(80,80,80),rgb(20,20,20))}',
   '.xj-trow.xj-bgrgb-indigo{background-image:linear-gradient(90deg,rgb(32,49,112),rgb(52,76,146),rgb(74,102,180),rgb(100,126,210),rgb(130,132,224),rgb(130,132,224),rgb(100,126,210),rgb(74,102,180),rgb(52,76,146),rgb(32,49,112))}',
-  // v770 新增跑马灯底色:火红烈焰 / 警示橙黄
   '.xj-trow.xj-bgrgb-blaze{background-image:linear-gradient(90deg,rgb(150,15,25),rgb(200,30,30),rgb(240,70,25),rgb(255,130,30),rgb(255,200,60),rgb(255,240,170),rgb(255,200,60),rgb(255,130,30),rgb(240,70,25),rgb(200,30,30),rgb(150,15,25))}',
   '.xj-trow.xj-bgrgb-amber{background-image:linear-gradient(90deg,rgb(230,90,0),rgb(255,140,0),rgb(255,180,0),rgb(255,215,40),rgb(255,240,120),rgb(255,215,40),rgb(255,180,0),rgb(255,140,0),rgb(230,90,0))}',
   
@@ -1227,7 +1177,6 @@ var css = [
   '.xj-pvadd{flex:0 0 auto;width:22px;height:22px;border:1px dashed rgba(32,49,112,.6);border-radius:8px;background:#fff;color:#203170;font-size:13px;line-height:1;cursor:pointer;padding:0;margin-left:2px}',
   '.xj-pvadd:hover{border-color:#203170;background:#eef2fb}',
   '.xj-bubimgprev{display:none;max-width:120px;max-height:80px;margin:6px auto;border-radius:6px;border:1px solid rgba(32,49,112,.3)}',
-  // v649 随机图片模块:列表里的缩略图
   '.xj-rimthumb{width:26px;height:26px;object-fit:contain;flex:0 0 auto;background:#f2f5fb;border:1px solid rgba(32,49,112,.15);border-radius:4px}',
   '.xj-bubprev{margin:8px auto 2px;text-align:center}',
   '.xj-minipop{position:relative;width:100%;aspect-ratio:1026/700;margin:0 auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}',
@@ -1412,7 +1361,6 @@ function xjBodyAppend(el) {
     if (!el) return el
     if (xjComposing && xjDeferredBody.indexOf(el) < 0) { xjDeferredBody.push(el); return el }
     
-    // （v743 批量改写时曾误替换成自我递归，被 try/catch 吞掉后表现为"登记了但从未挂上"）
     document.body.appendChild(el)
     if (xjBodyNodes.indexOf(el) < 0) xjBodyNodes.push(el)
   } catch (err) {}
@@ -1440,7 +1388,6 @@ root.className = 'xj-root'
 
 var img = document.createElement('img')
 img.className = 'xj-img'
-// 首次渲染直接用上次保存的角色（避免刷新瞬间先闪默认鲸鱼娘再切角色）。
 // loadRoles() 异步完成后会再校验：角色仍在则保持，被删则回退默认。
 var initRoleUrl = IMG_URL
 try {
@@ -1460,14 +1407,12 @@ menuBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleMenu
 
 var menuBox = document.createElement('div')
 menuBox.className = 'xj-menu'
-// v790（用户要求）：菜单底部一行版本小字（塞进菜单既有的 10px 下边距，不改变菜单高度）。
 //   文案由宿主下发：发布版 = 当前版本；开发版 = 下一个补丁号 + beta（见宿主 versionLabelOf）。
 var menuVerEl = document.createElement('div')
 menuVerEl.className = 'xj-ver'
 function setVersionLabel(text) {
   try {
     var s = String(text == null ? '' : text).trim()
-    // v794：拿到过就不再被"空值"清掉 —— 启动时余额请求可能先失败一次，
     //   旧写法会把刚设好的版号又隐藏（用户反馈"刚启动时版号消失"）。
     if (!s) {
       if (lastVersionLabel) { menuVerEl.textContent = lastVersionLabel; menuVerEl.style.display = '' }
@@ -1557,7 +1502,7 @@ function xjCustSelClose() {
   if (!o) return
   try {
     o.menu.classList.remove('xj-rgbopen')
-    xjBodyDetach(o.menu) // v744：登记过的 body 节点必须走 detach，否则会被 DOM 守护补挂回来
+    xjBodyDetach(o.menu)
   } catch (err) {}
 }
 if (!window.__xjCustBound) {
@@ -1697,7 +1642,6 @@ function xjCustSel(sel, opts) {
   sync()
   return { sync: sync, refresh: function () { fill(); sync() }, btn: btn, wrap: wrap }
 }
-// 用量:用量记录为唯一记账方式;「用量记录」按钮打开历史用量子面板
 var usageRecBtn = document.createElement('button')
 usageRecBtn.type = 'button'
 usageRecBtn.className = 'xj-roleimport'
@@ -1705,12 +1649,10 @@ usageRecBtn.textContent = '- = 用量记录 = -'
 usageRecBtn.title = '查看今日/近7天/全部消费记录'
 usageRecBtn.addEventListener('click', function (e) {
   e.stopPropagation()
-  // v793：「关于/自检」打开时，这个底部按钮也是「‹ 返回」
   if (aboutPanelOpen) { hideAboutSub(); return }
   toggleUsagePanel()
 })
 // —— 任务结束音(与按下/松开共用音效库;开启才可选,默认取已导入的 entity) ——
-// v720 起这两个控件不再占用主菜单,而是挂进「自定义提示」窗口(见 taskEndRowHost)。
 // 窗口是"保存/取消"语义,所以窗口打开期间设置先只落到内存(taskEndDefer),取消可还原。
 var taskEndDefer = false // true = 窗口打开中,改动先不落盘
 var taskEndDeferSnap = null // 窗口打开时的快照(取消时还原)
@@ -1744,12 +1686,10 @@ taskEndSel.addEventListener('change', function () {
   applyTaskEndLocal(undefined, taskEndSel.value)
   commitTaskEnd()
 })
-// v761（全局音效设置面板）：音效下拉的**通用填充**（任务结束音 / 提问 / 授权三处共用）。
 // 排列:置顶项恒最前(按置顶先后) → 已导入片段 → 4 个预设单音 → 音效组置底；
 // 组与组可同名,按 value 去重(不按显示名);其余按 value/显示名去重。
 // 只改 DOM 与（任务结束音原有的）兜底设置，不写任何新键 ——
 // 任务结束音（selectEl === taskEndSel）完全沿用原有语义，其它下拉找不到现值时保留原值显示。
-// v762：**删掉了原第一位的「静音」项**（value 为空串）——「不响」统一由音效行左边的 [✓] 表达
 // （提问/授权 = events.<kind>.soundOn，任务结束音 = taskEnd.on），一个开关就够了，不再有语义重叠。
 // 连带效应（正是我们要的）：空/失效的 sel 不再被「静音」项接住，于是重新走到下面的兜底分支
 // （任务结束音挑默认音并**写回 usageSet**），下拉里再也不会出现空值。
@@ -1789,8 +1729,6 @@ function fillSoundSelect(selectEl, currentSel) {
   })
   frags.forEach(function (f) {
     if (!f || !f.id) return
-    // 传统 4 个预设单音已由下方 preset:* 覆盖（按显示名去重），其余内置片段
-    // （如内置的 Minecraft·经验球 exp_orb、任务结束音 A end_a）照常列出，供任务结束音选择
     if (f.preset) return
     if (f.preset && cur && customFragByLabel[String(f.name || f.id)] === cur) return
     fragCand.push({ v: 'frag:' + f.id, lab: String(f.name || f.id), grp: false })
@@ -1865,7 +1803,6 @@ function fillSoundSelect(selectEl, currentSel) {
       selectEl.appendChild(soundOpt(cur, cur + '（暂未加载）'))
       selectEl.value = cur
     } else {
-      // v762：「静音」项已删除，空值不再有任何含义。面板下拉（提问/授权）走到这里表示
       // 「没有给值」，兜底选中第一项，保证下拉永远有一个**非空**值
       // （pollWaitState 的 `on && sel` 门控因此仍然成立）。
       // 任务结束音不会走到这里（上面 isTaskEnd 分支已处理过 cur 为空的情况）。
@@ -1886,7 +1823,6 @@ function fillSoundSelect(selectEl, currentSel) {
   return found
 }
 // 任务结束音下拉：入口与语义不变，内部改走通用 fillSoundSelect
-// （v762 起选项里**不再有「静音」**：不响由 taskEnd.on / 面板音效行的 [✓] 表达）
 function fillTaskEndOptions(pref) {
   var prefSel = (usageSet && usageSet.taskEnd && usageSet.taskEnd.sel) || (pref && pref.sel) || ''
   var cur = taskEndSel.value || prefSel || ''
@@ -1925,10 +1861,8 @@ function taskEndTogglePin(v) {
     fillTaskEndOptions((usageSet && usageSet.taskEnd) || null)
   } catch (err) {}
 }
-// v761（全局音效设置）：**通用事件音效播放**。
 // 任务结束音 / 提问音 / 授权音三处共用；不改写 playTaskEndSound 里那段已验证的取值逻辑
 // （frag: 片段 / preset: 预设 / grp: 音效组 + 备用路由），而是**临时替换它读取的绑定与音量再还原**。
-// v761：音量取值统一走这里 —— **绝不能用 `Number(x) || 0.9`**：0 是合法音量，
 // 但 `||` 把它当假值 ⇒ 滑块拖到 0 会变成 0.9（用户真机实测到的 bug）。
 // 这里对 0 / NaN / 越界都给出确定行为：0 就是静音，NaN 才回落默认值。
 function soundVolClamped(fallback) {
@@ -1936,7 +1870,6 @@ function soundVolClamped(fallback) {
   if (!isFinite(v)) v = (typeof fallback === "number") ? fallback : 0.9
   return Math.max(0, Math.min(1, v))
 }
-// v778：**音量解析器 = 音量的唯一真源**。所有播放入口都必须经过它取音量（禁止各自去读全局），
 //   优先级：① 显式 override（绑定事件 / 试听传进来的值）→ ② 该事件**用户显式调过**的音量
 //   （`cfg.volSet === true`）→ ③ ①区「按压音量」。
 //   为什么需要 volSet 这一层：出厂默认 `events.turnCost.vol = 1`，而面板每次保存都会把这个键写进磁盘
@@ -1978,31 +1911,25 @@ function soundVolumeOf(kind, override) {
       var cfg = soundEventCfg(kind) || {}
       if (cfg.volSet === true) {
         var v = Number(cfg.vol)
-        if (isFinite(v) && v >= 0) return Math.max(0, Math.min(2, v)) // v859：最高 200%
+        if (isFinite(v) && v >= 0) return Math.max(0, Math.min(2, v))
       }
     }
     return soundVolClamped(0.9)
   } catch (err) { return soundVolClamped(0.9) }
 }
-// v778：绑定音（按压 / 提问 / 授权 / 试听）—— 把 `{sel, vol}` **显式传进去**。
 //   旧实现靠"临时把全局 soundVol / usageSet.taskEnd 改掉、finally 再改回来"来传值；那正是
-//   "每轮结束音读错音量"的同源隐患：任何新增播放入口忘了临时改一下，就会静默读全局（正是 0.3.16 的 bug）。
 function playBindingSound(bind, ev, opts) {
   try {
     if (!bind || !bind.on || soundOn === false) return
     var sel = bind.sel || ''
-    if (!sel) return // 防御：空选择不出声（v762 起下拉里已无「静音」项，正常不会再为空）
-    // v861/v864：跨实例去重只针对**事件触发**的通知音；
-    //   ⚠️ v864（用户反馈）：**试听（面板 ▶）必须旁路** —— 那是用户按一次就要听一次的交互，
+    if (!sel) return
     //   不能被"180ms 内同一个音只播一次"节流。opts.preview = true 时跳过认领。
     if (!(opts && opts.preview) && !soundClaimOnce('bind:' + sel)) return
     playTaskEndSound({ sel: sel, vol: (ev && typeof ev.vol === 'number') ? ev.vol : undefined })
   } catch (err) {}
 }
-// v761：等待交互时的**会话名**（wait.json 每秒轮询回填）+ 超长截断（默认 12 字符 + …）
 var waitSessionName = ''
 var WAIT_SESSION_MAX = 12
-// v768：对话名的**统一取值**入口 —— 等待提示的 `{session}` 文案与「对话名」模块共用。
 // max <= 0 或非数 = 不截断；名字为空时回落「当前对话」。
 function bubbleSessionLabel(max) {
   var s = String(waitSessionName || '').trim()
@@ -2018,7 +1945,6 @@ function bubbleSessionText(m) {
   m = m || {}
   return bubbleSessionLabel(m.len === undefined || m.len === null ? WAIT_SESSION_MAX : m.len)
 }
-// v778：`opts` = { sel?, vol? } —— 传入 sel 表示"播这个绑定音效"（绕过 taskEnd 开关，因为它自带 on）；
 //   不传 sel = 路径 A（每轮结束音），按 usageSet.taskEnd 的门控与选择。
 function playTaskEndSound(opts) {
   try {
@@ -2033,18 +1959,15 @@ function playTaskEndSound(opts) {
     if (sel.indexOf('grp:') === 0) { playTaskEndGroupClick(sel.slice(4), o.vol); return }
     if (sel.indexOf('frag:') === 0) url = '/xiaojiang/audio-fragment?id=' + encodeURIComponent(sel.slice(5))
     else if (sel.indexOf('preset:') === 0) {
-      // v752：预设片段也改走片段路由（与本体按压同一套选择逻辑 + 备用路由）
       var parts = sel.split(':')
       var su = soundSlotUrls(parts[2] === 'release' ? 'release' : 'press', parts[1])
       url = su.url
       altUrl = su.alt || ''
     }
     if (!url) return
-    // v861：跨实例去重（见 soundClaimOnce）；试听（opts.preview）不节流
     if (!(o && o.preview) && !soundClaimOnce('frag:' + String(o.sel || ''))) return
     var a = xjSound(url)
     if (altUrl) a._alt = altUrl
-    // v778：音量统一走解析器（②区「提示音量」显式设置过就用它，否则跟随①区「按压音量」）
     try { a.volume = soundVolumeOf('turnCost', o.vol) } catch (err) {}
     a.play().catch(function () {})
   } catch (err) {}
@@ -2059,17 +1982,14 @@ function playTaskEndGroupClick(groupId, volOverride) {
     var pressEmpty = !!(g && g.press === '') // 仅显式留空算静音;缺失字段(null)按旧数据回落预设
     var releaseEmpty = !!(g && g.release === '')
     if (pressEmpty && releaseEmpty) return
-    // v778：**"任务结束音 = 音效组"也必须走解析器**（第三方补丁只改了单片段那条路，音效组仍读①区 ⇒ 滑块照旧无效）
     var vol = soundVolumeOf('turnCost', volOverride)
-    // v752：任务结束音同样改走片段路由（与本体按压同一套 URL 选择 + 备用路由逻辑）——
-    // 老路由 /xiaojiang/sound/*.mp3?set=… 在部分环境会被本机那层东西拦成空的 204，
     // 不改的话"点按有声、但每轮结束音没声"会变成同一个问题的另一半。
     var pu = soundSlotUrls('press', groupId)
     var ru = soundSlotUrls('release', groupId)
     // 按压留空:无按下音,直接播松开(模拟按下即松开的完整点按);松开留空:只播按压
     if (pressEmpty) {
       if (!releaseEmpty && ru.url) {
-        xjWarm([ru.url]) // v745：先预热
+        xjWarm([ru.url])
         var relOnly = xjSound(ru.url)
         relOnly._alt = ru.alt || ''
         try { relOnly.volume = vol } catch (err) {}
@@ -2083,7 +2003,6 @@ function playTaskEndGroupClick(groupId, volOverride) {
     var press = xjSound(pu.url)
     press._alt = pu.alt || ''
     try { press.volume = vol } catch (err) {}
-    // v745：菜单里的"点一下试听"同样先预热解码，否则第一次听有明显延迟
     xjWarm([pu.url, releaseEmpty ? '' : ru.url])
     if (releaseEmpty || !ru.url) {
       press.currentTime = 0
@@ -2151,7 +2070,6 @@ var row1 = menuRow()
 row1.appendChild(menuLabel('大小'))
 row1.appendChild(scaleInput)
 row1.appendChild(scaleNumber)
-// —— 音量滑块与百分比（v761 起搬进「提示与音效设置」面板，主菜单不再占行）——
 var volInput = document.createElement('input')
 volInput.type = 'range'
 volInput.min = '0'
@@ -2171,7 +2089,6 @@ soundToggle.className = 'xj-check'
 soundToggle.checked = true
 soundToggle.title = '音效总开关：关掉后不出声（含音效组试听），并立刻挂起音频上下文、把系统睡眠交还给你'
 soundToggle.addEventListener('change', function () { setSoundOn(soundToggle.checked) })
-// v762：「音效与提示」行 = 标签 + 面板入口（总开关搬进面板 ① 表头，本行不再放开关）。
 // 原「音效」行里的音效组/导入、原「音量」行的滑块，以及每轮消耗/提问/授权的音效，全部收进面板。
 // ⚠️ soundToggle 这个元素**仍然创建**（setSoundOn() 与配置回填都会 `soundToggle.checked = ...`），
 //    只是不再挂到本行上。删掉它的创建会让那两处抛 ReferenceError（本项目栽过整个挂件不出现）。
@@ -2199,7 +2116,6 @@ bubbleCustomBtn.addEventListener('click', function (e) { e.stopPropagation(); op
 row6.appendChild(bubbleCustomBtn)
 var menuSep1 = document.createElement('div')
 menuSep1.className = 'xj-menu-sep'
-// v720:「自动关闭 n 秒」与「任务结束音效」都收进「自定义提示」窗口,这一行只留开关 + 入口按钮
 var row7 = menuRow()
 row7.appendChild(menuLabel('每轮消耗提示'))
 row7.appendChild(turnCostToggle)
@@ -2248,12 +2164,10 @@ menuBox.appendChild(rowRole)
 menuBox.appendChild(row1)
 menuBox.appendChild(row2)
 menuBox.appendChild(row6)
-// v762：「每轮消耗提示」整行**不再挂到主菜单**（菜单里已再无此行，配置入口移进「全局设置」面板）。
 // ⚠️ row7 及其内部控件（turnCostToggle / turnCostCustomBtn）的创建**必须原样保留**：
 //    turnCostToggle 仍被 OPEN 时的状态同步与 setTurnCostOn() 引用，**取消挂载 ≠ 删除创建**。
 //    （本文件曾在「删了一行、别处还引用 rowN」上踩过：init 抛 TypeError 被外层 try 静默吞掉，
 //      表现就是挂件整个不出现。）
-// 「任务结束音效」不再占主菜单(v720):控件挂在一个不插入文档的宿主上,
 
 var taskEndRowHost = document.createElement('div')
 taskEndRowHost.appendChild(taskEndSel)
@@ -2449,6 +2363,7 @@ function xjTriggerClickQuotaRefresh() {
     if (cdSec > 0 && xjLastClickQuotaRefreshAt > 0 && now - xjLastClickQuotaRefreshAt < cdSec * 1000) return false
     xjLastClickQuotaRefreshAt = now
     xjClickRefreshInFlight = true
+    try { if (typeof xjFlashAgyPill === 'function') xjFlashAgyPill() } catch (err) {}
     var url = BALANCE_URL + (BALANCE_URL.indexOf('?') >= 0 ? '&' : '?') + 'refresh=1&trigger=click&forceRefresh=1'
     fetch(url, { cache: 'no-store' })
       .then(function (r) { return r && r.json ? r.json() : null })
@@ -2585,10 +2500,8 @@ function loadUsageSettings(cb) {
       .catch(function () { if (cb) cb() })
   } catch (err) { if (cb) cb() }
 }
-// v778：与 `configPut()` **同一套语义**（读响应 → 失败静默重试一次 → 仍失败才提示用户）。
 //   旧实现只 `fetch(...).then(r=>r.json()).then(d=>{...}).catch(function(){})`：**不查 HTTP 状态码、
 //   失败完全静默** ⇒ 用户点了「保存」、面板正常关闭，其实一个字节都没写进磁盘（第三方分析报告点出的
-//   现象是真的，只是它把归因写成了"消耗数据丢存"——这个接口存的是**设置**，消耗记录由宿主自己记账）。
 function usageSettingsPut(patch, retried) {
   return fetch(USAGE_SET_URL, {
     method: 'PUT',
@@ -2634,7 +2547,6 @@ usageArea.appendChild(usagePanel)
 // 底部固定动作行:始终可见;主菜单态=「用量记录」,用量态=「‹ 返回」
 var usageNavRow = menuRow()
 usageNavRow.style.flex = '0 0 auto'
-// v790（用户要求）：把最下方这个按钮行的**下边距**让给版本小字（5px → 0）。
 // 与菜单 padding-bottom 10 → 4 合起来正好腾出 11px = 版本行高 ⇒ 菜单总高不变（不会多占一行）。
 usageNavRow.style.marginBottom = '0'
 usageRecBtn.style.width = '100%'
@@ -2822,10 +2734,8 @@ function hideUsageSub() {
   }, 230)
 }
 function closeUsagePanel() { hideUsageSub() }
-// ===== v793（用户要求）：点菜单底部版号 → 「关于 / 自检」子视图 =====
 // 与「用量记录」同款观感（占满按钮上方区域 + 内部滚动 + 底部按钮变「‹ 返回」），
 // 但**刻意不复用**那套带刷新定时器/滚动恢复/悬浮守卫的编排代码 —— 这里只需要"进去、出来"两件事，
-// 复制一小段机制比改动那段已经很稳定的记账视图风险更低（记账视图有 `_v761` 326 项探针钉着）。
 var aboutPanel = null
 var aboutPanelOpen = false
 var aboutShowTimer = null
@@ -2836,7 +2746,6 @@ var aboutSelfResult = null
 var aboutSelfDetail = ''
 var aboutCheckAt = 0
 var aboutUpdateSource = ''
-// v805：动作行的登记表（label → { line, val }），用于"只刷新那一行"而不是整屏重画
 var aboutRows = {}
 function aboutUpdateRow(label, text, cls) {
   try {
@@ -2847,7 +2756,6 @@ function aboutUpdateRow(label, text, cls) {
     return true
   } catch (err) { return false }
 }
-// v805（用户要求）：只刷新"挂件已运行"这一行 —— 重新读一次 about.json，但**不重画整个面板**
 function aboutRefreshUptimeRow() {
   if (aboutRows['挂件已运行'] && aboutRows['挂件已运行'].val) aboutUpdateRow('挂件已运行', '刷新中…')
   return fetch('/xiaojiang/about.json', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (d) {
@@ -2895,7 +2803,6 @@ function aboutFmtUptime(sec) {
     return s + ' 秒'
   } catch (err) { return '—' }
 }
-// v795（用户反馈）：客户端类型**不能用 `navigator.windowControlsOverlay`** —— Chrome 桌面浏览器也有这个 API，
 
 //   现在以**宿主按请求头 UA 给出的判定**为准（官方桌面客户端是 Electron，UA 里必有 `Electron/`），
 //   前端只在拿不到宿主判定时用 UA 兜底。
@@ -2928,7 +2835,6 @@ function aboutShortTime(ms) {
   } catch (err) { return '' }
 }
 // 一行"键 · 简化值"，点整行复制完整文本（用户要求：简化显示 + 点击复制）
-// ⚠️ v796：判定"有没有"不能只看 `found` —— `build.host/widget` 这类条目没有 `found` 字段，
 //   只看它会把宿主/前端文件误显示成"未找到"（用户实测报的 bug）。这里以"有 path 或 bytes"为准。
 function aboutHasFile(file) {
   try { return !!(file && (file.found === true || file.path || file.bytes != null)) } catch (err) { return false }
@@ -2989,7 +2895,6 @@ function aboutDiagText(d) {
     else L.push('余额取数: 本次会话尚未取过')
     if (d && d.localSess) L.push('Local 统计: ' + (d.localSess.enabled ? ('已启用 · 最近扫描 ' + aboutFmtTime(d.localSess.snapAt) + (d.localSess.files != null ? (' · ' + d.localSess.files + ' 个会话文件') : '')) : ('未启用（' + (d.localSess.reason || '未配置') + '）')))
     if (aboutSelfResult) L.push('自检: ' + aboutSelfResult + (aboutSelfDetail ? ('（' + aboutSelfDetail + '）') : ''))
-    // v805：来源**只在这里**出现（行里不显示），方便贴 issue 时知道是哪条路通的
     if (aboutLastUpdate) L.push('检查更新: ' + aboutLastUpdate + (aboutUpdateSource ? ('（源 ' + aboutUpdateSource + '）') : ''))
     L.push('（此文本不含密钥、账号 id、账本明细与会话内容）')
   } catch (err) {}
@@ -3019,7 +2924,6 @@ function aboutCopyFallback(text) {
     aboutFlash('已复制到剪贴板')
   } catch (err) { aboutFlash('复制失败，请手动选择文本') }
 }
-// v800（用户要求）：复制提示做成**菜单内**的小浮条（原来是整个界面底部的 toast）
 //   挂在 usageArea 里（它本来就是 position:relative + overflow:hidden），所以始终贴在菜单可视区底部，
 //   不会被内容滚动带走、也不会跑到页面别处。
 var aboutFlashEl = null
@@ -3060,7 +2964,6 @@ function aboutOpenLink(url) {
 }
 function aboutRender() {
   var el = aboutEnsurePanel()
-  // v805：整屏重画前记住滚动位置，画完还原 —— 否则"刷新数据"会把人拉回顶部
   var keepScroll = 0
   try { keepScroll = el.scrollTop || 0 } catch (err) {}
   var d = aboutData || {}
@@ -3069,10 +2972,8 @@ function aboutRender() {
   var p = d.plugin || {}, b = d.build || {}, r = d.runtime || {}
   var isDev = p.channel === 'dev'
   var hostVer = aboutHostVersion(r)
-  // 顶行：标题 + 刷新图标（v803：挪到「小江挂件」**右侧**）+ 版号徽标 + 通道徽标 + 客户端徽标
   var h = aboutEl('div', 'xj-about-h')
   h.appendChild(aboutEl('span', 'xj-about-name', '小江挂件'))
-  // v799：刷新按钮是小圆形箭头图标（就是 Antigravity 那个刷新图标：圆环缺口在右上 + 实心小箭头）。
   //   用内联 SVG 画，比字体符号稳（不受字体影响），颜色跟面板走。
   var refreshBtn = aboutEl('button', 'xj-about-refresh')
   refreshBtn.type = 'button'
@@ -3087,20 +2988,17 @@ function aboutRender() {
   h.appendChild(aboutEl('span', 'xj-about-badge' + (isDev ? ' xj-about-badge-dev' : ''), isDev ? '开发版' : '正式版'))
   h.appendChild(aboutEl('span', 'xj-about-badge', aboutClientKind(true) + (r.profile ? ' · ' + r.profile : '')))
   el.appendChild(h)
-  // v797（用户要求）：标题行下方加一条分割线（与各分节标题的下边框同款）
   el.appendChild(aboutEl('div', 'xj-about-hr'))
 
   // 分节：先攒行，收尾时再补"节标题 + 右对齐的复制按钮"（复制 = 这一节的全部行）
   var pending = null
   function secEnd() {
     if (!pending) return
-    // ⚠️ v800 修 bug：复制按钮的回调**必须先把本节数据取成局部常量** —— 原来直接用 `pending`，
     //   而本函数结尾会 `pending = null`，点击时读 `pending.title` 直接抛错 ⇒ 按钮看起来"失效"（用户实测就是这么发现的）。
     var secTitle = pending.title
     var secLines = pending.lines.slice()
     var secActions = pending.actions || []
     var secBody = pending.body
-    // v798/v799（用户要求）：整节（标题 + 内容）包一层容器，鼠标停在**标题行**时整节一起有反应
     
     var wrap = aboutEl('div', 'xj-about-secwrap')
     var head = aboutEl('div', 'xj-about-sec')
@@ -3113,7 +3011,6 @@ function aboutRender() {
       b.addEventListener('click', function (e) { e.stopPropagation(); spec[1]() })
       acts.appendChild(b)
     })
-    // v801（用户要求）：⧉ 只做**视觉提示**（默认隐藏，鼠标到这一行才显示），
     //   它自己**不挂监听** —— 点击由整行（head）统一处理，避免点符号时复制两次。
     var cp = aboutEl('span', 'xj-about-iconbtn xj-about-iconbtn-mark', '⧉')
     acts.appendChild(cp)
@@ -3150,8 +3047,6 @@ function aboutRender() {
     }
     if (pending) pending.body.appendChild(line)
   }
-  // v802（用户要求）：动作行 —— **不复制**、点击 = 重新执行（自检 / 检查更新 / 刷新数据）；
-  //   行可点（hover 淡底），v805 起**不再显示 ↻ 小图标**（用户嫌多余）。
   //   每行登记进 aboutRows，供"只刷新这一行"用（见 aboutUpdateRow）。
   function actRow(label, shortText, hint, cls, onClick) {
     var line = aboutEl('div', 'xj-about-row xj-about-actrow')
@@ -3181,8 +3076,6 @@ function aboutRender() {
   row('平台 / Node', (r.platform || '?') + ' ' + (r.arch || '?') + ' · ' + (r.node || '?'), '平台: ' + (r.platform || '?') + ' ' + (r.arch || '?') + ' · Node ' + (r.node || '?'))
   row('宿主版本', hostVer || '未知', 'Host: ' + (hostVer || 'unknown') + (r.profile ? ' · profile ' + r.profile : '') + ' · 数据目录 ' + (r.dataHome || '?') +
     ' · 来源: ' + (aboutBootVersion() ? '页面 __Antigravity_BOOT__' : '宿主读取'))
-  // v803（用户要求）：「挂件已运行」也改成**点击刷新**（不再复制）—— 它是"活"的数字。
-  //   v805：只刷新这一行（重新读一次 about.json，但不重画整个面板）。
   actRow('挂件已运行', aboutFmtUptime(r.uptimeSec),
     '点击刷新这一行：重新向宿主读取运行时长（不重画整个面板）',
     '', function () { aboutRefreshUptimeRow() })
@@ -3215,17 +3108,14 @@ function aboutRender() {
   } else {
     row('Local 统计', '未启用', 'Local 统计: 未启用 —— ' + ((d.localSess && d.localSess.reason) || '未配置 Local 模型'))
   }
-  // v798 起：打开面板时自动跑一次；v802（用户要求）：这两行**不复制**，点击 = 重新执行。
   actRow('自检', aboutSelfResult || '检查中…',
     '点击重新自检：只从浏览器访问本机两条插件路由（不联网、不耗 token）' + (aboutSelfDetail ? ('\n上次：' + aboutSelfDetail) : ''),
     aboutSelfResult ? (/^通过/.test(aboutSelfResult) ? 'xj-about-ok' : 'xj-about-bad') : '',
     function () { aboutSelfCheck() })
-  // v805（用户要求）：这一行**不显示来源**（来源只出现在"复制诊断信息"的文本里）
   actRow('检查更新', aboutLastUpdate || '检查中…',
     '点击重新检查 npm 上的最新版本（五个源并行：npmmirror / jsdelivr / unpkg / npmjs / npm-cli）',
     '', function () { aboutCheckUpdate() })
   secEnd()
-  // 动作区：2 列网格；「复制以上全部信息」放在**最后一行**（用户要求；v814 按要求改名）
   var acts = aboutEl('div', 'xj-about-acts')
   function btn(text, fn, primary) {
     var bb = aboutEl('button', 'xj-about-btn' + (primary ? ' xj-about-btn-main' : ''), text)
@@ -3238,7 +3128,6 @@ function aboutRender() {
   btn('复制以上全部信息', function () { aboutCopyText(aboutDiagText(aboutData)) }, true)
   el.appendChild(acts)
   el.appendChild(aboutEl('div', 'xj-about-note', '点任意一行复制该行；每节标题右侧可整节复制。自检只访问本机两条插件路由（不联网、不耗 token）。前端改动需 Ctrl+F5，宿主改动需重启服务。'))
-  // v805：还原滚动位置（整屏刷新不跳回顶部）
   try { if (keepScroll > 0) el.scrollTop = keepScroll } catch (err) {}
 }
 function aboutLoad(force) {
@@ -3256,7 +3145,6 @@ function aboutLoad(force) {
     el.appendChild(aboutEl('div', 'xj-about-note', '读取失败：' + String((err && err.message) || err)))
   })
 }
-// v798：打开面板（或点「刷新数据」）时自动跑一次自检与检查更新（用户要求：不做按钮）
 function aboutAutoProbe() {
   try { aboutSelfCheck() } catch (err) {}
   try {
@@ -3269,7 +3157,6 @@ function aboutSelfCheck() {
   var targets = ['/xiaojiang/size.json', '/xiaojiang/wait.json']
   aboutSelfResult = '检查中…'
   aboutSelfDetail = ''
-  // v805：只更新「自检」这一行，不重画整个面板（重画会丢滚动位置、也会闪一下）
   if (!aboutUpdateRow('自检', '检查中…')) aboutRender()
   Promise.all(targets.map(function (u) {
     var t0 = Date.now()
@@ -3290,17 +3177,14 @@ function aboutSelfCheck() {
         (x.fields >= 0 ? (x.fields + ' 字段') : (x.err || '解析失败'))
     }).join('；')
     aboutSelfResult = bad.length ? ('失败：' + bad.length + '/' + rs.length + ' 条') : ('通过（' + rs.length + ' 条路由）')
-    // v805：只更新这一行（面板没渲染时才回退到整屏重画）
     if (!aboutUpdateRow('自检', aboutSelfResult, /^通过/.test(aboutSelfResult) ? 'xj-about-ok' : 'xj-about-bad')) aboutRender()
   })
 }
 function aboutCheckUpdate() {
   aboutLastUpdate = '检查中…'
   aboutCheckAt = Date.now()
-  // v805：只更新「检查更新」这一行（不重画整个面板）
   if (!aboutUpdateRow('检查更新', '检查中…')) aboutRender()
   fetch('/xiaojiang/update-check.json', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (d) {
-    // v805（用户要求）：来源**不显示在行里**，只留在 aboutUpdateSource 里，随「复制诊断信息」一起带出去
     aboutUpdateSource = (d && d.source) ? String(d.source) : ''
     if (!d || !d.ok) aboutLastUpdate = '检查失败：' + ((d && d.error) || '未知错误')
     else if (d.channel === 'dev') aboutLastUpdate = '开发版（最新发布 ' + d.latest + '）'
@@ -3314,7 +3198,6 @@ function aboutCheckUpdate() {
 }
 function showAboutSub() {
   try { if (aboutHideTimer) { clearTimeout(aboutHideTimer); aboutHideTimer = null } } catch (err) {}
-  // 记账视图开着时先切走（两者不会同时存在）
   try { if (usagePanelOpen) { usagePanelOpen = false; usagePanel.style.display = 'none' } } catch (err) {}
   aboutPanelOpen = true
   aboutEnsurePanel()
@@ -3334,7 +3217,6 @@ function showAboutSub() {
   try { if (menuRootView && usageArea && menuRootView.parentNode !== usageArea) usageArea.appendChild(menuRootView) } catch (err) {}
   try {
     usageArea.style.display = 'block'
-    // 关于内容从**下方**滑入；主菜单在**上方**同步滑出（zIndex 关系与记账视图一致）
     aboutPanel.style.position = 'absolute'
     aboutPanel.style.top = '0'
     aboutPanel.style.left = '0'
@@ -3386,7 +3268,6 @@ function hideAboutSub() {
   aboutPanelOpen = false
   if (!aboutPanel) { setUsageNavBtn(false); return }
   setUsageNavBtn(false)
-  // 与记账视图同一套编排：主菜单临时叠进同一可视区（位于关于内容之下），
   // 关于内容向下滑出、主菜单从上方滑入 ⇒ 观感是一张面板整体上下滑动
   try {
     if (menuRootView && usageArea && menuRootView.parentNode !== usageArea) usageArea.appendChild(menuRootView)
@@ -3467,9 +3348,6 @@ function toggleAboutSub() {
   showAboutSub()
 }
 function closeAboutPanel() { hideAboutSub() }
-// v793：点版号 = 打开/关闭「关于 / 自检」
-// ⚠️ v817：**必须加 `menuOpen` 守卫** —— 菜单关闭时它是靠祖先的 `pointer-events:none` 挡点击的，
-//   一旦有人在 CSS 里给它开了 `pointer-events:auto`（v790-v801 就干过），它就会在看不见的时候抢点击
 
 //   这里再守一道，双保险。
 try {
@@ -3511,7 +3389,6 @@ function buildUsageSubShell() {
   usagePanel.appendChild(usageMainEl)
 }
 // —— 预警/预算提醒内容编辑:直接复用 W2 模块编辑组件(可选模块入框/拖入、行内并排、拖动排序、按类型编辑、真实预览) ——
-// ===== v761（全局音效设置面板）：一个窗口里调四个事件 =====
 // 按压音效 / 每轮消耗提示 / 提问音效 / 授权音效，各自的音效 + 独立音量 + 自动关闭 + 冒泡。
 
 // （宿主 = 新用户默认；这里 = 面板的读回兜底与「恢复默认」的目标，改一处必须同步另一处）。
@@ -3523,17 +3400,13 @@ function soundEventDefaults() {
     //    （宿主 soundEventsDefaults() 的注释与实现完全一致）。
     //    若给它加 soundOn: true 再同步写 taskEnd.on，会把老用户的任务结束音从「默认关」变成
     //    「默认开」—— 这是不能悄悄发生的默认行为变更。
-    // ⚠️ v764：turnCost **也不再带** autoClose / ttlSec —— 它们从来没有消费方，而面板 ② 区
     
     //    给 turnCost 重新长出这两个键，会让同一个设置又变回两个来源（其中一个还是假的）。
     turnCost: { vol: 1, volSet: false, bubbleOn: true },
-    // ⚠️ v778：`volSet` = "用户**显式**调过这一事件的音量"（默认 false）。它只表达"要不要覆盖①区"，
     //    不是另一个音量来源 —— 取值永远看 `vol`。没有它就无法区分"默认 100%"与"用户设了 100%"，
     //    会让"②区优先"静默改掉老用户的响度（详见 soundVolumeOf() 与 SPEC §24）。
     //    ⚠️ 与宿主 soundEventsDefaults() 的同名字段**必须逐字段一致**（由探针 §⑥ 跨端一致钉住）。
-    // v774：出厂默认 = 作者当前用法：提问/授权**开着**（要冒泡），但音效**不响**（soundOn: false）。
     // 要响就把音效行的 [✓] 勾上；不想冒泡就取消入口行的 [✓]。
-    // v859：出厂默认音效 = 随包内置的 ask_a / approve_a（与宿主 soundEventsDefaults() 逐字段一致）
     question: { on: true, soundOn: false, sel: 'preset:00:press', vol: 1, autoClose: true, ttlSec: 180, bubbleOn: true },
     approval: { on: true, soundOn: false, sel: 'preset:00:press', vol: 1, autoClose: true, ttlSec: 180, bubbleOn: true },
   }
@@ -3545,7 +3418,6 @@ function soundEventCfg(kind) {
   var out = {}
   for (var k in def) {
     var v = src[k]
-    // v859（用户要求）：每轮消耗/提问/授权的音量可以调到 200%（0–2）
     if (k === 'vol') { var n = Number(v); out.vol = (isFinite(n) && n >= 0 && n <= 2) ? n : def.vol }
     else if (k === 'ttlSec') { var s = Number(v); out.ttlSec = (isFinite(s) && s >= 0) ? Math.round(s) : def.ttlSec }
     else if (k === 'sel') out.sel = (typeof v === 'string') ? v : def.sel
@@ -3559,28 +3431,23 @@ function soundEventOut(cfg, withBind) {
     vol: Number(cfg.vol) || 0,
     bubbleOn: cfg.bubbleOn !== false,
   }
-  // v778：`volSet` 只属于 turnCost（= `withBind` 为假的那一个）。提问/授权的音量在"用户勾了音效开关"
   //   时才出声，不存在"默认值 vs 显式值"的歧义，所以不需要这个键。
   if (!withBind) o.volSet = cfg.volSet === true
   if (withBind) {
-    // v764：autoClose / ttlSec 跟着 on/sel/soundOn 一起，只属于提问/授权。turnCost 的「自动关闭」
     // 真实落点是 size.json 的 turnCostCloseMs、**不走 events 载荷** —— 别再无条件塞进去，
     // 否则每次保存都会给 turnCost 重新写回这两个死键。
     o.autoClose = cfg.autoClose !== false
     o.ttlSec = Math.max(0, Math.round(Number(cfg.ttlSec) || 0))
     o.on = cfg.on !== false
     o.sel = (typeof cfg.sel === 'string') ? cfg.sel : ''
-    // v762：音效行的「是否播这个音效」开关。**只有提问/授权**带这个键；
     // turnCost 的同类开关走既有的 taskEnd.on，不进 events.turnCost（与宿主 schema 一致）。
     o.soundOn = cfg.soundOn !== false
   }
   return o
 }
-// 提示与音效设置面板（主菜单「音效与提示」行 →「全局设置」按钮；v761 引入时叫「全局音效设置」）。
 // 保存语义与既有窗口一致：窗口期间的改动**只落内存缓冲**（sndBuf），点「保存」才一次 PUT
 // （events + taskEnd）；「取消」或点遮罩关闭 = 丢弃缓冲，并把**复用自主菜单的控件**
 // （音量滑块 volInput、按压总开关、每轮消耗开关 —— 它们的监听本来就是即时提交的）还原回打开时的快照。
-// v763（真机反馈修）：**「恢复默认」也必须守这条语义** —— 它只改内存缓冲与控件显示，一个字节都不落盘
 // （既不调 setVol/setSoundOn/setTurnCostOn，也不 saveUsageSettings）；那几项（按压音量/音效总开关/
 // 每轮消耗开关/自动关闭秒数，存在 size.json）的真落盘统一由 saveAll() 负责，点「取消」则由
 // cleanup(true) 回滚（自动关闭走 setTurnCostClose，收秒、落 size.json 的 turnCostCloseMs）。
@@ -3596,11 +3463,9 @@ function openSoundSettingsPanel() {
     var snapVol = Number(soundVol) || 0
     var snapSoundOn = soundOn !== false
     var snapTurnCostOn = !!turnCostOn
-    // v763：面板 ②区「自动关闭」的真实落点是 size.json 的 turnCostCloseMs（= 消耗泡泡的停留时长，
     // 唯一消费点 sceneOpen('cost', …, turnCostCloseMs > 0 ? turnCostCloseMs : 0)），所以它也要进快照、
     // 也要能随「取消」还原（否则面板那行「自动关闭」就是个死控件）。
     var snapTurnCostCloseMs = Math.max(0, Math.round(Number(turnCostCloseMs) || 0))
-    // v777（用户要求）：底部新增「点按角色关闭提示气泡」——默认关（默认只有点泡泡能收起等待提示）。
     //   存在 usage.json 的 settings.wait.charClose（宿主 usageSettingsDefaults() 里默认 false）；
     //   窗口期间只改缓冲，保存才 PUT，取消按快照还原，与其它设置项同一套语义。
     var bufWaitCharClose = !!(((usageSet || {}).wait || {}).charClose)
@@ -3614,7 +3479,6 @@ function openSoundSettingsPanel() {
       question: soundEventCfg('question'),
       approval: soundEventCfg('approval'),
     }
-    // v764：② 区「自动关闭」自己的缓冲（不再是 events.turnCost 的一部分）。初值直接取**真实值**
     // turnCostCloseMs —— 老实现显示的是 events.turnCost.ttlSec 里那个虚构的 180 秒，而消耗泡泡
     
     // 真落盘仍由 saveAll() → setTurnCostClose() 负责（收「秒」）。
@@ -3626,11 +3490,9 @@ function openSoundSettingsPanel() {
     var teOldSel = (typeof teOld.sel === 'string') ? teOld.sel : ''
     // 任务结束音：缓冲里存**真实选择**（taskEnd.on 的开关已由本行左侧的 [✓] 单独表达，
     // 不再像早期那样「on 为假就把下拉显示成静音」）。
-    // v762：「静音」项已从下拉里删除，所以这里直接沿用已保存的 sel；空/失效值由
     // fillSoundSelect 按任务结束音原有的兜底逻辑挑一个默认音并写回 usageSet。
     var bufTaskEndSel = teOldSel
     var bufTaskEndKeep = teOldSel // 兜底：sel 万一被清空时保留原选择
-    // v762：② 音效行的 [✓] = 既有的 usageSet.taskEnd.on（宿主 usageSettingsDefaults() 里
     // taskEnd 默认 { on: false } ⇒ 这里默认不勾）。**不引入 turnCost.soundOn**。
     var bufTaskEndOn = (teOld.on === true)
     // —— 窗口壳（与「提醒内容编辑器」同款卡片）——
@@ -3653,11 +3515,9 @@ function openSoundSettingsPanel() {
     try { if (typeof window.xjRegisterMask === 'function') unregMask = window.xjRegisterMask(mask) } catch (err) {}
     // —— 面板内的小工具 ——
     // 分区表头：表头文字前一个开关（该事件总开关）。
-    // v762：右侧那条分隔线（─）**去掉了**，改成上下的留白 —— 用户要求「加一些间隔距离，
     // 不加分割线了」；四个表头的 [✓] + 标题照旧保留。
     
     //    行内样式覆盖本面板，绝不去改全局 CSS（否则会连带改掉别的窗口）。
-    // v765：面板改成「四个入口行 + 展开体」的手风琴 —— 入口行常驻（开关 + 区名 + 当前值摘要 + ▸/▾），
     // 点入口行才展开该区的设置项，**可同时展开多个**；默认全部收起。
     
     // ⚠️ 四个区的控件**照旧全部创建**，只是藏在折叠体里：applyDefaults() / saveAll() 会逐个回填与读取，
@@ -3669,7 +3529,6 @@ function openSoundSettingsPanel() {
         onToggle: onToggle,
         first: first,
         onRowClick: function () {
-          // v766：点入口行（展开或收起）时，先把本面板可能开着的浮层收起来。为什么必须**显式**收：
           
           
           //     它就会一直飘在收起后的入口行上面（用户实测：收起设置项后已打开的下拉菜单没关）。
@@ -3677,7 +3536,7 @@ function openSoundSettingsPanel() {
           // 与既有约定一致：菜单里点到别处也会 closeRolePanel() + closeAudioGroupPanel()。
           try { xjCustSelClose() } catch (err) {}
           try { closeAudioGroupPanel() } catch (err) {}
-          try { stopPanelPreview() } catch (err) {} // 正在试听的那一声也一起停（v766）
+          try { stopPanelPreview() } catch (err) {}
         },
       })
     }
@@ -3707,9 +3566,7 @@ function openSoundSettingsPanel() {
             else {
               var sec = Math.max(0, Math.round(Number(tcCloseBuf.ttlSec) || 0))
               var pre = (tcCloseBuf.autoClose !== false && sec > 0) ? ('自动关 ' + sec + 's') : '不自动关'
-              // v768：静音时**不再显示已选的音效名**，直接告诉用户去哪儿改（用户要求的确切文案）
               txt = pre + ' · ' + (bufTaskEndOn ? (soundNameOf(e.sel) || '—') : '当前为静音，在下拉设置中修改')
-              // v778：音量的两种状态写清楚 —— 没拖过 ②区滑块 = **跟随①区按压音量**；拖过 = 用这里的值。
               if (bufTaskEndOn) {
                 if (sndBuf.turnCost.volSet === true) {
                   if (sndPct(sndBuf.turnCost.vol) !== '100%') txt += ' · ' + sndPct(sndBuf.turnCost.vol)
@@ -3721,7 +3578,7 @@ function openSoundSettingsPanel() {
           } else {
             var cfg = sndBuf[e.kind] || {}
             if (cfg.on === false) txt = '已关闭'
-            else if (cfg.soundOn === false) txt = '当前为静音，在下拉设置中修改' // v768：静音时不显示已选音效
+            else if (cfg.soundOn === false) txt = '当前为静音，在下拉设置中修改'
             else {
               txt = soundNameOf(e.sel) || '—'
               if (sndPct(cfg.vol) !== '100%') txt += ' · ' + sndPct(cfg.vol)
@@ -3729,7 +3586,6 @@ function openSoundSettingsPanel() {
           }
           try { if (e.summary) e.summary.textContent = txt } catch (err) {}
         }
-        // v778：②区「提示音量」滑块在**未显式设置**时显示"实际生效的音量"（= ①区按压音量），
         //   否则滑块停在 100% 而实际按 60% 播 —— 那就又变成"界面在骗人"（这次修的就是这类问题）。
         try {
           var tcCfg = sndBuf.turnCost || {}
@@ -3739,12 +3595,10 @@ function openSoundSettingsPanel() {
             if (tcVol.pct) tcVol.pct.textContent = Math.round(eff * 100) + '%'
           }
         } catch (err) {}
-        // v773：摘要与"置灰状态"永远一起刷（所有既有刷新点都会走到这里：开面板 / 卡内 input·change /
         // 点文档任意处 / 「恢复默认」末尾）—— 所以开关一动，相关设置立刻跟着灰/亮，不需要另挂监听。
         applySndDisabled()
       } catch (err) {}
     }
-    // v773：**音效没开 ⇒ 该区"音效相关设置"置灰且不可编辑**（用户要求）。
     //   · 只动**设置类**控件：音效下拉（自绘那颗按钮 + 原生 select）与音量滑块，以及它们那一行的标签；
     //   · **开关自己**（入口行 [✓] / 音效行 [✓]）永远保持可点 —— 它是"开回来"的唯一入口，
     //     置灰它就等于把用户锁死在外面；
@@ -3772,7 +3626,6 @@ function openSoundSettingsPanel() {
       }
     }
     // 一行：标签 + 控件（控件由调用方 append 进来，沿用主菜单的行样式）
-    // v765：多一个 host 参数 —— 行挂到哪个容器（默认 card；手风琴里传该区的折叠体）
     function row(labelText, host) {
       var r = menuRow()
       if (labelText) r.appendChild(menuLabel(labelText))
@@ -3790,7 +3643,6 @@ function openSoundSettingsPanel() {
       return b
     }
     // 独立音量滑块 + 百分比（只改缓冲，点「保存」才落盘）
-    // v859：加 opts.max（默认 1 = 100%）；每轮消耗/提问/授权三行传 2 = 最高 200%
     function volSlider(getV, setV, opts) {
       var vMax = (opts && isFinite(Number(opts.max)) && Number(opts.max) > 0) ? Number(opts.max) : 1
       var inp = document.createElement('input')
@@ -3817,7 +3669,6 @@ function openSoundSettingsPanel() {
       try { xjPreviewOn() } catch (err) {}
       try { fn() } finally { try { xjPreviewOff() } catch (err) {} }
     }
-    // v766：停掉本面板正在试听的声音。
     //   · ① 的「试听按压音效」走的是**模块级** pressAudio / releaseAudio（复用本体那两个元素）⇒ 直接停；
     //   · ②③④ 走 playBindingSound → playTaskEndSound（内部匿名新建元素）⇒ 靠试听名单停。
     // ⚠️ 只停试听，**不碰**真实的任务结束音 / 提问授权提示音（那是用户要听的事件音）。
@@ -3879,18 +3730,15 @@ function openSoundSettingsPanel() {
       return ck
     }
     // —— ① 按压音效 ——
-    // v762 行序：音效组 → 音量（用户要求把「按压音效组」挪到「按压音量」**之前**）
-    // v867（用户要求）：① 区最上面新增一行「全部音效」—— 展开后是**四个通道**，
     //   每个通道一行：`[标签] [✓] 滑块 百分比`（按压松开 / 消耗提示 / 提问 / 授权）。
     //   这一行自己的 [✓] = 一键全开/全关（= 派生出来的 soundOn）。
     //   四个通道行在 ②③④ 建好之后才 append（那时才拿得到它们的控件句柄），所以这里只建入口行。
     var allEnt = sndEntry('全部音效', soundOn !== false, function (b) { setAllSoundChannels(b) }, true)
-    // v866（用户要求）：名字改回「按压音效」，并且这个 [✓] **真正只管按压/松开**
     //   （以前它挂着全局 soundOn，关掉会把事件音一起关掉 —— 那正是用户觉得别扭的地方）。
     //   全局开关改为**派生**（见 refreshSoundMaster()）：四个通道都关才真的关。
     var pressEnt = sndEntry('按压音效', pressOn !== false, function (b) {
       setPressOn(b)
-      try { syncSoundChannelRows() } catch (err) {} // v872：双保险（不依赖事件冒泡）
+      try { syncSoundChannelRows() } catch (err) {}
     }, false)
     var pressOnChk = pressEnt.chk
     sndEntries.push({ kind: 'press', summary: pressEnt.summary, sel: null })
@@ -3916,16 +3764,13 @@ function openSoundSettingsPanel() {
         if (!pressAudio) playRelease()
       })
     }))
-    // v773：① 的"音效没开"= 入口行 [✓]（soundOn）没勾 ⇒ 音效组 / 按压音量 置灰不可编辑
     sndReg(function () { return soundOn === false }, [
       { el: audioGroupBtn, label: rPressGrp.firstChild },
       { el: audioImportBtn, label: null },
       { el: volInput, label: rPressVol.firstChild },
     ])
     // —— ② 每轮消耗提示 ——
-    // v762 行序（与 ③④ 统一）：冒泡提示 → 自动关闭 → 音效行 → 提示音量
     // （DOM 顺序 = 创建顺序，所以这里按目标顺序调用即完成重排）
-    // v763：② 表头的 [✓] 留个句柄，供 applyDefaults() 同步显示（直接改 .checked 不会触发 change ⇒ 不落盘）
     var tcEnt = sndEntry('每轮消耗提示', !!turnCostOn, function (b) { setTurnCostOn(b) })
     var tcOnChk = tcEnt.chk
     var tcBub = bubbleRow(sndBuf.turnCost, function () { usageAlertBudgetEditor('cost', null) }, '编辑每轮消耗提示的泡泡内容（金额用 {cost}）', tcEnt.body)
@@ -3953,9 +3798,7 @@ function openSoundSettingsPanel() {
     fillSoundSelect(teSel, bufTaskEndSel)
     // 「静音」项删除后下拉不该留空：把兜底后的真实值回写缓冲（旧数据 sel 为空串时兜底成列表里的默认音）
     if (teSel.value) bufTaskEndSel = teSel.value
-    // v778：②区「提示音量」—— 拖动即视为**用户显式设置**（volSet = true），此后该事件用自己的值；
     //   没拖过则保持"跟随①区按压音量"（见 soundVolumeOf），摘要里会写明，避免再出现"滑块看着能调、其实无效"。
-    // v859：每轮消耗提示的音量上限 200%
     var tcVol = volSlider(function () { return sndBuf.turnCost.vol }, function (v) {
       sndBuf.turnCost.vol = v
       sndBuf.turnCost.volSet = true
@@ -3964,7 +3807,6 @@ function openSoundSettingsPanel() {
     var rTcVol = row('提示音量', tcEnt.body)
     rTcVol.appendChild(tcVol.input)
     rTcVol.appendChild(tcVol.pct)
-    // v773：② 的"音效没开"= 音效行 [✓] 没勾（bufTaskEndOn）**或**整个事件关着（turnCostOn）⇒
     //       音效下拉 + 提示音量置灰；只有"下拉 + 音量"灰，[✓] 与试听 ▶ 仍可用。
     // v773b：**「任务结束音」这行字不置灰**（用户要求"这三行字不用变灰"）—— 行里还有可用的
     //       [✓] 与 ▶，标签一起灰会让人以为整行都废了。label 传 null = 只灰控件、不动标签。
@@ -3999,18 +3841,14 @@ function openSoundSettingsPanel() {
       var cfg = sndBuf[kind]
       var wEnt = sndEntry(labelText, cfg.on !== false, function (b) { cfg.on = !!b })
       var onChk = wEnt.chk
-      // v762 行序（与 ② 统一）：冒泡提示 → 自动关闭 → 音效行 → 提示音量
-      // v761（#161 C5）：提问/授权的内容编辑器已接入 —— usageAlertBudgetEditor 新增了
       // 'question' / 'approval' 两个模式，内容落在 events.<kind>.lines。**不要**拿 'question'
       // 去打开预警/预算编辑器（那会改错内容，正是上一轮把它置灰的原因）。
       var bub = bubbleRow(cfg, function () { usageAlertBudgetEditor(kind, null) },
         '编辑' + (kind === 'approval' ? '授权' : '提问') + '提示的泡泡内容（{session} = 当前对话名，超长自动截断）', wEnt.body)
-      // v764：**不再挂「自动关闭」那一行** —— 提问/授权的提示气泡是**常驻**的（宿主给的是挂起状态，
       
       // 属于「看起来能设、其实什么都不做」的死控件。行序因此是：冒泡提示 → 音效行 → 提示音量。
       // v862b（用户要求）：子智能体完成是否提示 —— 与「每轮消耗提示」同一区（它管的就是"任务结束"的提示）
       var rSel = row(selLabel, wEnt.body)
-      // 音效行的 [✓] = 是否播这个音效，键 = events.<kind>.soundOn（v762 新增，默认 true）。
       // 提问/授权本来就被表头总开关默认关着（on: false），所以默认 true 不带来任何行为变化。
       // 位置：标签之后、下拉之前。
       var soundChk = document.createElement('input')
@@ -4033,12 +3871,10 @@ function openSoundSettingsPanel() {
       fillSoundSelect(sel, cfg.sel)
       // 同 ②：「静音」项删除后下拉不该留空，把兜底后的真实值写回缓冲
       if (sel.value) cfg.sel = sel.value
-      // v859：提问/授权的音量上限 200%
       var vs = volSlider(function () { return cfg.vol }, function (v) { cfg.vol = v }, { max: 2 })
       var rVol = row('提示音量', wEnt.body)
       rVol.appendChild(vs.input)
       rVol.appendChild(vs.pct)
-      // v773：③④ 的"音效没开"= 音效行 [✓]（cfg.soundOn）没勾**或**该事件总开关（cfg.on）关着
       // v773b：**「提问提示音效」/「授权提示音」这两行字不置灰**（用户要求），只灰下拉与音量
       sndReg(function () { return cfg.on === false || cfg.soundOn === false }, [
         { el: sel, drop: drop, label: null },
@@ -4049,7 +3885,6 @@ function openSoundSettingsPanel() {
     }
     buildWait('question', '提问提示', '提问提示音效')
     buildWait('approval', '授权提示', '授权提示音')
-    // ===== v867：四个通道行（全部音效）=====
     //   ⚠️ 语义差异（与面板既有约定一致，见 ? 说明）：按压松开走 size.json **即时落盘**；
     //      消耗 / 提问 / 授权三项是**缓冲**，点面板「保存」才提交（与它们各自那一节的控件同源）。
     var sndChannelUI = []
@@ -4061,7 +3896,6 @@ function openSoundSettingsPanel() {
       chk.checked = !!onGet()
       chk.title = label + '：这一类的开关（关掉后这一类不出声，其它类不受影响）'
       chk.addEventListener('change', function () {
-        // v870（用户报"四个框也无法取消勾选"）：点复选框时浏览器会**先发 input、再发 change**，
         //   而 input 那一刻状态还没写、onGet() 仍是旧值 ⇒ 挂在 input 上的同步会把框"勾回旧值"。
         //   这里改成：以**我刚写下去的值**为准（写后立刻回写 chk.checked），并且同步时**跳过自己**。
         var want = !!chk.checked
@@ -4086,7 +3920,6 @@ function openSoundSettingsPanel() {
     function syncSoundChannelRows(exceptEl) {
       for (var i = 0; i < sndChannelUI.length; i++) {
         var u = sndChannelUI[i]
-        // v870：刚被点击/正在聚焦的那个复选框**跳过**（避免用旧值把它回写）
         try {
           if (exceptEl && u.chk === exceptEl) continue
           if (document.activeElement && document.activeElement === u.chk) continue
@@ -4099,10 +3932,8 @@ function openSoundSettingsPanel() {
           u.pct.textContent = Math.round(v * 100) + '%'
         } catch (err) {}
       }
-      // v873（用户指出）：状态是同一份，但**视图有好几个** ——
       //   ① 小节「按压音效」的 [✓]、② 的「音效行 [✓]」、③④ 的「音效行 [✓]」都要一起刷，
       //   否则会出现"顶行/四行改了、小节里的框没变"（用户截图那个现象的另一半原因）。
-      // ⚠️ v874（用户报"按压音效与下面几个开关都点不动了"）：这些"同源视图"**不能无条件写** ——
       //   点小节 [✓] 时浏览器先发 input（此刻状态还没写、读到的是旧值），无条件写就会把框**写回旧值**，
       //   随后 change 读到的还是旧值 ⇒ 表现为"点不动"。所以：**跳过当前聚焦（= 用户刚点的）那个控件**。
       function twinWritable(el) {
@@ -4116,8 +3947,6 @@ function openSoundSettingsPanel() {
       try { if (twinWritable(teSoundChk)) teSoundChk.checked = bufTaskEndOn !== false } catch (err) {}
       try { if (waitUI.question && waitUI.question.sound && twinWritable(waitUI.question.sound)) waitUI.question.sound.checked = sndBuf.question.soundOn !== false } catch (err) {}
       try { if (waitUI.approval && waitUI.approval.sound && twinWritable(waitUI.approval.sound)) waitUI.approval.sound.checked = sndBuf.approval.soundOn !== false } catch (err) {}
-      // v869：顶行 [✓] 直接由"四行通道是否全开"决定 —— 这样它永远不会被派生出来的 soundOn 反向覆盖
-      // v871：但用户**刚点过**它时（400ms 内）或它正聚焦时，**绝不回写** —— 否则 input 阶段的旧值会把它勾回去
       try {
         var topFocused = false
         try { topFocused = !!(document.activeElement && document.activeElement === allEnt.chk) } catch (err) {}
@@ -4131,7 +3960,6 @@ function openSoundSettingsPanel() {
     // 一键全开 / 全关（顶部那一行的 [✓]）
     function setAllSoundChannels(b) {
       var on = b !== false
-      // v871：这是用户的直接操作 ⇒ 400ms 内不让任何同步改写顶行显示，并立刻按"用户的意思"显示
       try { sndTopLockUntil = Date.now() + 400 } catch (err) {}
       try { allEnt.chk.checked = on } catch (err) {}
       try { setPressOn(on) } catch (err) {}
@@ -4141,7 +3969,6 @@ function openSoundSettingsPanel() {
       try { refreshSoundMaster() } catch (err) {}
       syncSoundChannelRows()
     }
-    // v869：把四行的开关取值器登记到模块级 —— 顶行 [✓] 与 soundOn 派生都以"界面所见"为准
     try {
       sndChannelOnGetters = {
         press: function () { return pressOn !== false },
@@ -4175,18 +4002,14 @@ function openSoundSettingsPanel() {
       function () { return Number(sndBuf.approval.vol) || 0 },
       function (v) { sndBuf.approval.vol = v }, 2)
     syncSoundChannelRows()
-    // v765：入口行右侧摘要的刷新 —— ① 打开面板时一次；② 卡片里任何 input/change 都刷新（控件都在卡内）；
     // ③ 点文档任意处也刷新一次（覆盖「音效组」这种从 body 级子面板里改、不发卡内事件的路径），
     //    该监听在 cleanup 里摘掉。摘要只写 textContent，成本很低。
     function sndDocRefresh() { refreshSummaries() }
     try { document.addEventListener('click', sndDocRefresh, true) } catch (err) {}
     try { card.addEventListener('input', refreshSummaries) } catch (err) {}
     try { card.addEventListener('change', refreshSummaries) } catch (err) {}
-    // v867：卡内任何改动也同步「全部音效」那四行（两个视图看同一个值）
-    // v872：登记同步钩子（模块级写入口会直接调它）+ 监听挂到 document（capture）
     //   —— 面板内所有控件（含手风琴入口行里的 [✓]）改动都会走到这里
     try { sndSyncHook = syncSoundChannelRows } catch (err) {}
-    // ⚠️ v875（用户报"每轮消耗提示里关掉任务结束音，顶行与消耗提示行没跟着关；再打开才反着变一次"）：
     //   根因是监听的**阶段**错了 —— 挂在 document 的**捕获**阶段 ⇒ document 的处理器先跑、
     //   目标元素自己的 change（它才写 bufTaskEndOn）后跑 ⇒ 同步读到**旧值**，UI 永远慢一拍。
     //   改成**冒泡阶段**：目标元素先写状态，冒泡到 document 时再同步 ⇒ 读到的就是新值。
@@ -4202,21 +4025,19 @@ function openSoundSettingsPanel() {
       closed = true
       try { xjCustSelClose() } catch (err) {} // 收回可能还开着的自绘下拉（它是 body 上的固定层）
       try { closeAudioGroupPanel() } catch (err) {}
-      try { stopPanelPreview() } catch (err) {} // v766：关窗时也停掉试听（别让声音跟着窗口一起"留在后台"）
-      try { sndChannelOnGetters = null } catch (err) {} // v869：面板关了就别再引用它的局部状态
+      try { stopPanelPreview() } catch (err) {}
+      try { sndChannelOnGetters = null } catch (err) {}
       if (restore) {
         // 复用自菜单的控件在输入时就已提交 → 取消时按快照回滚
         try { if (Math.abs(Number(soundVol) - snapVol) > 1e-9) setVol(snapVol) } catch (err) {}
         try { if ((soundOn !== false) !== snapSoundOn) setSoundOn(snapSoundOn) } catch (err) {}
         try { if (!!turnCostOn !== snapTurnCostOn) setTurnCostOn(snapTurnCostOn) } catch (err) {}
-        // v763：④「自动关闭」（turnCostCloseMs，存在 size.json）同款处理 —— 回滚内存并写回磁盘。
         // setTurnCostClose 收秒，且没有「值未变就跳过」的短路，所以这里自己按快照比较，没变就一个字节都不写。
         try {
           if (Math.abs(Number(turnCostCloseMs) - snapTurnCostCloseMs) > 1e-9) {
             setTurnCostClose(Math.round(snapTurnCostCloseMs / 1000))
           }
         } catch (err) {}
-        // v777：底部「点按角色关闭提示气泡」——回滚缓冲与控件（它只活在缓冲里，没保存过就没落盘）
         try { bufWaitCharClose = snapWaitCharClose } catch (err) {}
         try { if (snapSubagentMute !== undefined) bufSubagentMute = snapSubagentMute } catch (err) {}
         try { if (waitCharChk) waitCharChk.checked = snapWaitCharClose } catch (err) {}
@@ -4254,16 +4075,12 @@ function openSoundSettingsPanel() {
         }
       } catch (err) {}
     }
-    // v763：面板 ②区「自动关闭」→ 消耗泡泡停留时长（毫秒）。为什么要这根线：
-    //   · v764：events.turnCost 的 autoClose / ttlSec 已**摘除**（它们从来没有消费方，只有面板自己在
     //     读写，等于同一件事有两个键）；现在 ② 区那行只改面板自己的 tcCloseBuf；
     //   · 真正决定消耗泡泡停多久的是 size.json 的 turnCostCloseMs（消费点见上面 sceneOpen）；
-    //   · 而唯一能改 turnCostCloseMs 的 turnCostCloseInput 已经不再挂到任何窗口（主菜单那行 v762 删了、
     //     本面板这轮也没搬它）⇒ 不接这根线，面板上那行「自动关闭」就是个死控件。
     // ⚠️ setTurnCostClose(v) 收的是**秒**（内部 n = round(v); turnCostCloseMs = n * 1000），
     //    并且**没有**「值未变就跳过」的短路 —— 值没变也会 saveConfig() 写一次 size.json（幂等）。
     function closeMsFromBuf() {
-      // v764：读 ② 区自己的缓冲（tcCloseBuf），不再读 events.turnCost
       var c = tcCloseBuf || {}
       var s = Number(c.ttlSec)
       if (!isFinite(s) || s < 0) s = 0
@@ -4278,7 +4095,6 @@ function openSoundSettingsPanel() {
           usageSet = usageSet || {}
           usageSet.subagent = Object.assign({}, usageSet.subagent || {}, { mute: bufSubagentMute !== false })
         } catch (err) {}
-        // 任务结束音：沿用既有绑定键 {on, sel}。v762 起「播不播」由 ② 音效行的 [✓]
         // （= usageSet.taskEnd.on）表达，下拉只负责选**哪一个**音效（已无「静音」项）。
         usageSet = usageSet || {}
         var te = {}
@@ -4288,7 +4104,6 @@ function openSoundSettingsPanel() {
         usageSet.taskEnd = te
         try { applyTaskEndLocal(te.on, te.sel) } catch (err) {}
         mergeEventsLocal(ev)
-        // v777：底部「点按角色关闭提示气泡」跟着同一次 PUT 落盘（键 = settings.wait.charClose）
         try {
           usageSet = usageSet || {}
           usageSet.wait = Object.assign({}, usageSet.wait || {}, { charClose: !!bufWaitCharClose })
@@ -4299,14 +4114,12 @@ function openSoundSettingsPanel() {
           wait: { charClose: !!bufWaitCharClose },
           subagent: { mute: bufSubagentMute !== false }, // v862b
         })
-        // v763：按压音量 / 音效总开关 / 每轮消耗提示开关这三项**不在**上面这次 PUT 的覆盖范围里
         //（它们存在 size.json，走 saveConfig()）⇒ 保存时必须各自按**当前内存值**提交一次，
         // 否则「恢复默认」对它们不生效（用户会觉得恢复默认对音量/开关没作用）。
         // 三个 setter 各自都有「值没变就写一遍同样的值」的幂等行为，无副作用。
         try { setVol(soundVol) } catch (err) {}
         try { setSoundOn(soundOn) } catch (err) {}
         try { setTurnCostOn(turnCostOn) } catch (err) {}
-        // v763：② 的「自动关闭」同样按**当前内存值**提交 —— setTurnCostClose() 收秒、写的是
         // size.json 的 turnCostCloseMs（消耗泡泡停留时长）；0 = 不自动关闭。
         try { setTurnCostClose(Math.round(closeMsFromBuf() / 1000)) } catch (err) {}
       } catch (err) {}
@@ -4314,7 +4127,6 @@ function openSoundSettingsPanel() {
     }
     function applyDefaults() {
       try {
-        // v763（真机反馈修）：**本函数只改内存，绝不落盘** —— 与窗口里其它改动完全同语义。
         // 旧实现调了 setVol/setSoundOn/setTurnCostOn（这三者都立即写 size.json），又把
         // 「取消快照」整体换成默认值、最后还 saveUsageSettings({resetEvents:true}) 立刻 PUT
         // ⇒ 点「恢复默认」再点「取消」时磁盘上早已是默认值，取消等于没撤销（用户实测的 bug）。
@@ -4353,22 +4165,17 @@ function openSoundSettingsPanel() {
         tcCloseBuf.ttlSec = TC_CLOSE_DEFAULT_SEC
         turnCostCloseMs = closeMsFromBuf()
         try { turnCostCloseInput.value = String(Math.round(turnCostCloseMs / 1000)) } catch (err) {}
-        // v762：「静音」项已删除 ⇒ 默认仍是「默认已选中内置音」。
-        // v774：「恢复默认」的目标 = 新的出厂默认（宿主 usageSettingsDefaults().taskEnd）：
-        //       on = **true**、sel = 内置 A（frag:end_a）。
         bufTaskEndSel = 'preset:00:press' // 默认回退到内置默认音效
         bufTaskEndKeep = 'preset:00:press' // 默认回退到内置默认音效
-        bufTaskEndOn = true // v774：② 音效行的 [✓] 复位（宿主 taskEnd.on 默认 true）
+        bufTaskEndOn = true
         bufSubagentMute = true // v862b：默认 = 子智能体完成不提示
-        // v778：②区「提示音量」也复位成"跟随①区"（volSet=false；滑块显示由 refreshSummaries 同步成①区值）
         try { sndBuf.turnCost.volSet = false } catch (err) {}
-        // v777：底部「点按角色关闭提示气泡」恢复出厂默认（false = 只有点泡泡能收）
         bufWaitCharClose = false
         try { if (waitCharChk) waitCharChk.checked = false } catch (err) {}
         // 控件回填
         try { pressOnChk.checked = true } catch (err) {}
-        try { soundToggle.checked = true } catch (err) {} // v763：与 setSoundOn() 同步的那只开关（只改内存显示）
-        try { teSoundChk.checked = true } catch (err) {} // v774：② 音效行 [✓] 复位（出厂默认已改成"开"）
+        try { soundToggle.checked = true } catch (err) {}
+        try { teSoundChk.checked = true } catch (err) {}
         try { tcAc.chk.checked = tcCloseBuf.autoClose !== false } catch (err) {}
         try { tcAc.num.value = String(tcCloseBuf.ttlSec) } catch (err) {}
         try { tcBub.checked = sndBuf.turnCost.bubbleOn !== false } catch (err) {}
@@ -4387,13 +4194,10 @@ function openSoundSettingsPanel() {
             u.vol.pct.textContent = Math.round(cfg.vol * 100) + '%'
           } catch (err) {}
           try { u.bub.checked = cfg.bubbleOn !== false } catch (err) {}
-          // v762：③④ 音效行的 [✓] 复位（DEF 里 soundOn: true）
           try { if (u.sound) u.sound.checked = cfg.soundOn !== false } catch (err) {}
           fillSoundSelect(u.sel, cfg.sel)
         })
-        // v765：入口行摘要也要跟着「恢复默认」刷新
         refreshSummaries()
-        // v763：到这里结束 —— **不再写 usageSet、不调 applyTaskEndLocal、也绝不 PUT**。
         // 旧实现在这里乐观写了内存镜像（events + taskEnd）并立刻发 resetEvents；而「取消」只能
         // 回滚那三个标量 ⇒ 内存镜像停在默认值、磁盘却是旧值，表现为「取消后重新打开面板看到
         // 的还是默认值」。现在整套动作都只是缓冲：
@@ -4403,7 +4207,6 @@ function openSoundSettingsPanel() {
         //   · usageSet.events 的 lines（提问/授权提示内容）不再被「恢复默认」清空（与按钮 title 一致）
       } catch (err) {}
     }
-    // v777（用户要求）：「取消/恢复默认/保存」上面一行 —— 与「自定义泡泡」窗口的
     
     var waitCharRow = document.createElement('div')
     waitCharRow.className = 'xj-bubsec'
@@ -4481,18 +4284,16 @@ function openSoundSettingsPanel() {
 function usageAlertBudgetEditor(key, onSave) {
   try {
     var isAlert = key === 'alert'
-    // v720:第三个模式 cost —— 主菜单「每轮消耗提示」后的「自定义提示」窗口。
     // 内容与预警/预算共用同一套模块机制;头部不是"触发条件"而是自动关闭秒数 + 任务结束音效(从主菜单搬来)。
     var isCost = key === 'cost'
-    // v761（#161 C5）：第四/第五个模式 question / approval —— 「全局音效设置」面板里
     // 「提问音效 / 授权音效」两区的「编辑提示内容」入口。内容落在 usageSet.events.<kind>.lines
     // （宿主 waitQuestion.content / waitApproval.content 那套键），与 alert/budget 的 lines 完全分开，
     // 所以**绝不能**落到 isAlert/isBudget 分支去（那会改错内容 —— 上一轮就是因此把它置灰的）。
     var isWait = (key === 'question' || key === 'approval')
     var waitKind = isWait ? key : ''
     var costCommitted = false // 保存过就不再走"取消还原"
-    var waitCommitted = false // v761：等待提示内容"保存过就不再走取消还原"的旗标
-    var waitSnapLines = null // v761：等待提示内容打开窗口时的快照（取消/点遮罩关闭时还原缓冲）
+    var waitCommitted = false
+    var waitSnapLines = null
     var cfg = isCost
       ? (((usageSet || {}).turnCost) || {})
       : (isWait ? ((((usageSet || {}).events || {})[waitKind]) || {}) : (((usageSet || {})[isAlert ? 'alert' : 'budget']) || {}))
@@ -4548,7 +4349,6 @@ function usageAlertBudgetEditor(key, onSave) {
         : (isAlert ? '触发条件(余额低于该值时提醒)' : '触发条件(今日已用达到该值时提醒)'))
     card.appendChild(secCond)
     // 触发条件控件(启用 + 阈值):cost 模式没有触发条件,这两个控件不创建
-    // v761：wait 模式同样没有"触发条件"（挂起音效/开关/自动关闭/冒泡都在「全局音效设置」面板那一区里）
     var chk = null
     var numInp = null
     if (!isCost && !isWait) {
@@ -4582,7 +4382,6 @@ function usageAlertBudgetEditor(key, onSave) {
       return s
     }
     if (isCost) {
-      // v763（用户要求）：本窗口**不再挂这三行** —— 「自动关闭 [秒数] 秒(0=不自动关闭)」、
       // 「任务结束音效 [音效名 ▾]」（含左边的 [✓]）以及下面的小字提示
       // 「每轮回复完成时播放;这两项点「保存」后才生效」。它们现在都在「提示与音效设置」面板的
       // 「每轮消耗提示」区里（那一区才是这两项的正式入口），留在本窗口属于重复。
@@ -4597,7 +4396,6 @@ function usageAlertBudgetEditor(key, onSave) {
       // 保存/取消语义不变：本窗口的「保存」照样提交缓冲里的 taskEnd 与秒数，「取消」照样按快照还原。
       turnCostCloseInput.disabled = false // 保留原有的「窗口内不受菜单禁用态影响」语义（取消路径也看它）
     } else if (isWait) {
-      // v761（#161 C5）：等待提示没有触发条件。这里只放说明 —— 音效 / 音量 / 自动关闭 / 冒泡开关
       // 都在「全局音效设置」面板里那一区，本窗口只管内容（改动仍遵循"保存才提交"）。
       var wHint = qLabel(waitKind === 'approval'
         ? '授权挂起时显示这条提示（开关与时长在「授权音效」那一区设置）'
@@ -4655,10 +4453,7 @@ function usageAlertBudgetEditor(key, onSave) {
     gSec.appendChild(lSec)
     condBox.appendChild(gSec)
     }
-    // v761：wait 模式 condBox 里只有说明（上面那一支已直接挂进 card），不重复挂一个空的盒子
     if (!isWait) card.appendChild(condBox)
-    // v851（第 4 条）：这一条提示/预警/预算**自己的泡泡框**（默认跟随保底框）
-    // v857（用户要求）：位置与样式都向 W2 看齐 —— 放在**模块调色板下面**、整行占满、无标签
     //   （按钮内部就是"文字居中 + ▾ 右对齐"），换框也会立刻重画下面的预览。
     var pickedFrameId = String(cfg.frameId || '')
     var frameRowPick = null
@@ -4693,7 +4488,6 @@ function usageAlertBudgetEditor(key, onSave) {
     bubblePalEl = document.createElement('div')
     bubblePalEl.className = 'xj-bubpal'
     card.appendChild(bubblePalEl)
-    // v857：选框行紧跟在模块调色板下面（和 W2 里 F2 那一行的位置一致）
     try { if (frameRowPick) card.appendChild(frameRowPick) } catch (err) {}
     var secPv = document.createElement('div')
     secPv.className = 'xj-bubsec'
@@ -4740,7 +4534,6 @@ function usageAlertBudgetEditor(key, onSave) {
           var snap = taskEndDeferSnap || { on: false, sel: '' }
           usageSet = usageSet || {}
           usageSet.taskEnd = { on: !!snap.on, sel: String(snap.sel || '') }
-          // v763：v762 起 taskEndSel 不再挂进任何窗口（它留在不插入文档的宿主 taskEndRowHost 里），
           // 所以这里对它的同步改成与下一行同款的 try 包裹 —— 万一自绘下拉在未挂载状态下出问题，
           
           try { applyTaskEndLocal(usageSet.taskEnd.on, usageSet.taskEnd.sel) } catch (err) {}
@@ -4755,7 +4548,6 @@ function usageAlertBudgetEditor(key, onSave) {
           turnCostCloseDefer = false
           turnCostCloseInput.disabled = !turnCostOn // 回到菜单态的禁用逻辑
         }
-        // v761（#161 C5）：wait 模式收尾 —— 没点「保存」就把缓冲还原（取消语义）。
         // 窗口期间用户拖入/删除的模块只改 step.modules（缓冲），内存里的 events.<kind>.lines 一直没动，
         // 所以这里只需把缓冲还原回打开时的快照，再把预览重画一次。
         if (isWait && !waitCommitted) {
@@ -4763,7 +4555,7 @@ function usageAlertBudgetEditor(key, onSave) {
           step.modules = JSON.parse(JSON.stringify(wsnap))
           try { renderBubblePv() } catch (err) {}
         }
-        xjBodyDetach(mask) // v744：走 detach 注销登记，否则 DOM 守护会把这个刚关掉的编辑器补挂回来
+        xjBodyDetach(mask)
         bubbleEditItems = bkEditItems
         bubbleEditorSnap = bkEditorSnap
         bubbleItemSnap = bkItemSnap
@@ -4796,7 +4588,6 @@ function usageAlertBudgetEditor(key, onSave) {
         ? ('恢复为默认' + (waitKind === 'approval' ? '授权' : '提问') + '提示内容(音效/音量/自动关闭/冒泡开关保持不变)')
         : '恢复为默认提醒内容(触发条件保持不变)')
     resBtn.addEventListener('click', function () {
-      // v761：wait 模式的默认模板 = 宿主 waitDefaultLines() 的逐字段一致版
       step.modules = JSON.parse(JSON.stringify(isCost
         ? usageTurnCostDefaultLines()
         : (isWait ? usageWaitDefaultLines(waitKind) : usageRemindDefaultLines(isAlert))))
@@ -4817,7 +4608,6 @@ function usageAlertBudgetEditor(key, onSave) {
         setTurnCostClose(turnCostCloseInput.value)
         // 内容与任务结束音效:一次 PUT 落账本设置(与预警/预算同一机制)
         usageSet = usageSet || {}
-        // v851：框一起落盘（宿主逐键合并 ⇒ frameId 直接透传；空串 = 跟随保底）
         usageSet.turnCost = { lines: lines, frameId: pickedFrameId }
         taskEndDefer = false
         saveUsageSettings({
@@ -4829,7 +4619,6 @@ function usageAlertBudgetEditor(key, onSave) {
         if (onSave) onSave(oCost)
         return
       }
-      // v761（#161 C5）：等待提示内容保存 —— 落在 usageSet.events.<kind>.lines（宿主 waitQuestion.content /
       // waitApproval.content 的那套键），**只**发 { events: { <kind>: { lines } } }，
       // 不碰 alert/budget/turnCost 的任何键（宿主那侧是逐键合并，其余字段原样保留）。
       if (isWait) {
@@ -4840,7 +4629,7 @@ function usageAlertBudgetEditor(key, onSave) {
         var evNext = {}
         try { for (var pk in prevEv) evNext[pk] = prevEv[pk] } catch (err) {}
         evNext.lines = lines
-        evNext.frameId = pickedFrameId // v851：这一类提示自己的框
+        evNext.frameId = pickedFrameId
         usageSet.events[waitKind] = evNext
         var patchEv = {}
         patchEv[waitKind] = { lines: lines, frameId: pickedFrameId }
@@ -4850,7 +4639,6 @@ function usageAlertBudgetEditor(key, onSave) {
         if (onSave) onSave(oWait)
         return
       }
-      // v851：把这一类提醒自己的框也带上（调用方负责写进 usageSet / 模型配置）
       var o = { on: chk.checked, lines: lines, frameId: pickedFrameId, autoClose: acChk.checked, ttlSec: Math.max(0, Number(secInp.value) || 0) }
       if (isAlert) o.below = Math.max(0, Number(numInp.value) || 0)
       else o.amount = Math.max(0, Number(numInp.value) || 0)
@@ -4880,10 +4668,7 @@ function usageAlertBudgetEditor(key, onSave) {
       return el
     }
     try { if (qeditEl) qeditEl.style.zIndex = '31000' } catch (err) {}
-    // 包装 renderBubblePv:列表/预览后,鲸鱼预览里的占位符用实际值实时替换
-    // ({below} 余额阈值 / {amount} 预算阈值 / {cost} 本轮消耗金额 / {session} 当前对话名)
     var renderPvSuper = bkRenderPv
-    // ===== v858（用户反馈：余额预警的实时预览不刷新，拖模块也不变）=====
     // 原来这里**只**依赖"renderBubblePv 被调用"这一条链，任何一处异常/漏调都表现为预览冻住。
     // 现在改成：这个窗口自己抓一个"必然会被调用"的入口 ——
     //   ① 卡片上所有交互（点击/拖动结束/放下/输入/选择）都冒泡到一个统一刷新（去抖）；
@@ -4965,7 +4750,6 @@ function usageAlertBudgetEditor(key, onSave) {
       taskEndDefer = true
       var teCur = (usageSet && usageSet.taskEnd) || { on: false, sel: '' }
       taskEndDeferSnap = JSON.parse(JSON.stringify({ on: !!teCur.on, sel: String(teCur.sel || '') }))
-      // v763：taskEndSel 现在不挂进本窗口了（留在不插入文档的宿主里）⇒ 这两处同步都包 try，
       // 免得自绘下拉在未挂载状态下万一抛错，把整个窗口的渲染（mask.appendChild 等）一起带崩。
       try { applyTaskEndLocal(!!teCur.on, String(teCur.sel || '')) } catch (err) {}
       try { fillTaskEndOptions(teCur) } catch (err) {}
@@ -4981,7 +4765,6 @@ function usageAlertBudgetEditor(key, onSave) {
     renderBubblePv()
   } catch (err) {}
 }
-// ===== 自定义 API 模型（v657）：状态 / 拉取 / 每模型提醒 / 模型设置窗口 =====
 var apiModels = [] // 最近一次拉到的模型列表（含实时余额 / 今日已用）
 var apiTemplates = [] // 可选厂商模板
 var apiModelsLoaded = false
@@ -5129,7 +4912,7 @@ function openModelAlertBudget(modelId, key, after) {
       var next = {
         on: !!o.on,
         lines: o.lines,
-        frameId: o.frameId || '', // v851：这一项的泡泡框（空 = 跟随保底）
+        frameId: o.frameId || '',
         autoClose: o.autoClose !== false,
         ttlSec: o.ttlSec != null ? o.ttlSec : 6,
       }
@@ -5211,7 +4994,6 @@ function openApiModelPanel(modelId) {
   try {
     closeApiModelPanel()
     var isNew = !modelId
-    // 保存/删除后刷新「模型列表」：列表在记账子界面的**静态区**里（buildUsageSubShell 只建一次），
     // 只调 refreshUsageMain 只会重绘下面的记录区，静态区的模型行不会更新 → 必须重建整个子界面
     function refreshModelList() {
       try { loadApiModels(null, true) } catch (err) {}
@@ -5243,7 +5025,6 @@ function openApiModelPanel(modelId) {
     card.appendChild(apiSec('基本信息'))
     var nameInp = apiTextInput(isNew ? '' : m.name, '例如 OpenRouter / 我的中转站')
     card.appendChild(apiPanelRow('名称', nameInp))
-    // v726：厂商下拉按「首字母」排序 —— 英文按字母、中文按拼音首字母（host 下发的 sortKey），中英混排 A→Z；
     // 同键（如 siliconflow CN/EN、moonshot CN/国际）再按名称排，保证顺序稳定。
     var tplList = []
     for (var ti = 0; ti < apiTemplates.length; ti++) {
@@ -5252,7 +5033,6 @@ function openApiModelPanel(modelId) {
       tplList.push({
         id: apiTemplates[ti].id,
         name: tplName,
-        // v724：官方「没有用 API key 查余额接口」的模板在下拉里直接标出来，避免选完以为坏了
         label: tplName + (apiTemplates[ti].noBalanceApi ? '（无余额接口）' : ''),
         sortKey: String(apiTemplates[ti].sortKey || tplName).toLowerCase(),
       })
@@ -5314,7 +5094,6 @@ function openApiModelPanel(modelId) {
     card.appendChild(baseRow)
     // 余额接口（自定义可改；模板默认自动带上）
     // 用 host 下发的接口描述(balanceDesc)回填；m.balance 是数值，不能当描述用。
-    // v724：新增模型时改用「所选模板」的描述做初始值（编辑态仍以注册表里的实际配置为准）——
     //      原来这里那句 `var tplDef = ...` 是从没被使用的死代码，一并删掉。
     var bal = (m && m.balanceDesc && typeof m.balanceDesc === 'object') ? m.balanceDesc : {}
     var tpl0 = null
@@ -5327,7 +5106,6 @@ function openApiModelPanel(modelId) {
       '默认 Bearer {key}；也可写多个头：x-api-key:{key};anthropic-version:2023-06-01（英文分号分隔）')
     var authRow = apiPanelRow('请求头', authInp)
     card.appendChild(authRow)
-    // v791（用户要求）：请求头支持"分号分隔的头名:值列表"（老写法不带冒号时仍按 Authorization 头处理）。
     //   安全说明写在界面上：Host/Content-Length/Connection 等危险头会被忽略。
     var authHint = document.createElement('div')
     authHint.className = 'xj-bubhint'
@@ -5394,7 +5172,6 @@ function openApiModelPanel(modelId) {
     tip.textContent = '「事件匹配」用于没有余额差的模型：本机每轮对话的真实 token 花费，按这里的关键字归到本模型。'
     card.appendChild(tip)
     // —— 自定义单价（可选，元/百万 token）：给「没有余额接口/余额差」的模型按真实 token 换算金额 ——
-    // v721:按用户要求，这块并入下方「接口与字段（高级）」折叠区（不再单独常显）。
     // 注意：高级区默认收起 → 子菜单里那行只读「单价」的提示负责告诉用户去哪填。
     var prc = (m && m.price) || {}
     var pHit = apiTextInput(prc.hit == null ? '' : prc.hit, '例: 0.02')
@@ -5435,7 +5212,6 @@ function openApiModelPanel(modelId) {
           balance: {
             url: (balUrl.value || '').trim(),
             auth: (authInp.value || '').trim(),
-            // v789：显式带上方法/请求体（GET + 空体 = 老行为；宿主侧空值不覆盖模板）
             method: (balMethod.value || 'GET').toUpperCase(),
             body: (balBody.value || '').trim(),
             json: json,
@@ -5494,7 +5270,6 @@ function openApiModelPanel(modelId) {
         // 新建模型：保存后给一个明确的收尾——弹「保存成功」，点确认即关掉本面板。
         // （原先是重新打开为编辑态，新建流程会停在一个没有明显关闭入口的面板上）
         if (isNew) {
-          // v744 清理：这里原先有 `confirmMask.style.zIndex = '29500' !important`，但紧接着的
           // showConfirm() 会把确认框统一提到 40000 !important，所以那行是**无效设置**（立刻被覆盖），
           // 只会让"层级"更难读。已删除 —— 确认框永远由 showConfirm 统一抬到 40000。
           showConfirm('✓ 保存成功：' + (nm || '新模型') + '\n已加入模型列表', function () {
@@ -5521,9 +5296,7 @@ function openApiModelPanel(modelId) {
     }
     btns.appendChild(apiBtn('取消', 'xj-bubbtn xj-bubbtn-no', closeApiModelPanel))
     card.appendChild(btns)
-    // —— 布局整理（v663）——
     // 1) 按钮行固定在卡片最下方（卡片自身滚动，按钮 sticky）
-    // v722:原来 sticky 行只覆盖"内容盒"，而卡片自身还有 14px 底 padding / 16px 左右 padding，
     // 于是按钮行下方与两侧会留出透明缝，卡片滚动时下面的内容（高级区字段）就从缝里露出来，
     // 看起来像"按钮没有完全遮住底部"。修法：底部 padding 移到按钮行自己身上 + 左右负边距出血到卡片边缘。
     try {
@@ -5558,7 +5331,6 @@ function openApiModelPanel(modelId) {
       advBox.style.maxHeight = '0px'
       advBox.style.opacity = '0'
       advBox.style.transition = 'max-height .24s ease, opacity .18s ease'
-      // v718 关键修复：卡片是 flex 列容器，而本框 overflow:hidden → 它的自动最小高度为 0。
       // 内容比可视区高时，flex 会把它"压扁"并把内容裁掉（卡片不溢出 → 不出现滚动条），
       // 表现就是「展开后下面的字段（单价/接口等）看不见也点不到」。禁止收缩 → 卡片自身出滚动条。
       advBox.style.flexShrink = '0'
@@ -5596,7 +5368,6 @@ function openApiModelPanel(modelId) {
       card.insertBefore(advToggle, balUrlRow)
       card.insertBefore(advBox, balUrlRow)
       for (var mi = 0; mi < toMove.length; mi++) advBox.appendChild(toMove[mi])
-      // v721:单价区块不再单独移出 —— 它随 toMove 一起进「高级」折叠区（按 DOM 顺序排在最后）
       // 通用兜底：卡片所有直接子项都禁止收缩（收缩=被压扁/裁切；我们要的是卡片滚动）
       for (var ci = 0; ci < card.children.length; ci++) {
         try { card.children[ci].style.flexShrink = '0' } catch (err) {}
@@ -5617,7 +5388,6 @@ function openApiModelPanel(modelId) {
         curSel.value = t.currency || 'CNY'
         // ② Base URL：中转站 / 自定义 / 本地模型需要
         baseRow.style.display = t.needsBaseUrl ? '' : 'none'
-        // ③ 接口与字段：模板带什么就回填什么（v724，B 方案核心）。Local 模式不需要这些行。
         var isLocalT = t.kind === 'localSess'
         var tb = t.balance || {}
         var tj = tb.json || {}
@@ -5654,7 +5424,6 @@ function openApiModelPanel(modelId) {
   } catch (err) {}
 }
 var apiModelMaskEl = null
-// v748：Local 模型的设置菜单打开时，记下"当前是哪个模型"和"用量行元素"，
 // 这样拨动「本地会话统计」开关、等宿主确认后可以**原地**刷新那一行，不必关窗重开。
 var apiModelMenuId = null
 var localSessUsageTextEl = null
@@ -5669,7 +5438,6 @@ function refreshOpenLocalRow() {
 function closeApiModelPanel() {
   
   // 若用 parentNode.removeChild 直接摘掉，DOM 守护会认为"被别的插件摘走了"并把它补挂回来，
-  // 表现就是**点「取消」关不掉这个窗口**（0.3.7 引入的回归）。
   try { if (apiModelMaskEl) xjBodyDetach(apiModelMaskEl) } catch (err) {}
   apiModelMaskEl = null
   apiModelMenuId = null
@@ -5703,7 +5471,6 @@ function buildUsageSettingsArea() {
   var stA = S.alert || { on: false, below: 50 }
   var stB = S.budget || { on: false, amount: 20 }
   // 每项一行「名称 + 当前状态 + 编辑」;点「编辑」打开配置卡片
-  // v851：persist(o) 收到的 o 现在带 frameId ⇒ 这里原样并入 patch（保证不影响已有的按模型语义）
   function mkRow(labelTxt, key, stateFn, persist) {
     var row = menuRow()
     var lb = menuLabel(labelTxt)
@@ -5852,7 +5619,6 @@ function buildUsageSettingsArea() {
 }
 // 某个模型的子菜单：余额预警 / 今日预算（各自独立）+ 密钥/接口入口
 // —— 手动额度编辑器（订阅 / 资源包：厂商没有额度接口，已用值手填）——
-// 注意：保存后不重开子菜单（v697 起），所以没有 after 回调参数
 function openModelQuotaEditor(modelId) {
   try {
     closeApiModelPanel()
@@ -6036,7 +5802,6 @@ function openApiModelMenu(modelId) {
     }, function () { openModelAlertBudget(modelId, 'budget', function () { openApiModelMenu(modelId) }) })
     rowOf('额度（订阅/资源包）', function () { return apiQuotaSummary(modelId) },
       function () { openModelQuotaEditor(modelId) })
-    // Local 模式：开关（v748 从主菜单挪到这里）+ 只读展示本地会话统计（机器级）
     // 注意：开关按「是不是 Local 模型」（apiLocalOf 非空）显示，**不能**按 .ok 判断 ——
     // 关掉时 .ok 就是 false，那样开关会自己消失、再也没法打开。
     if (apiLocalOf(modelId)) {
@@ -6580,7 +6345,6 @@ function openUsageRecordsWindow() {
     .catch(function () { usageMoreCard.innerHTML = '<div style="padding:10px;color:#203170">加载失败</div>' })
 }
 function closeUsageRecordsWindow() { usageMoreMask.style.display = 'none' }
-// ===== v767：通用「入口行 + 可折叠体」组件（提示与音效设置面板 / 资源管理窗口共用）=====
 // 入口行常驻：可选 [✓] 开关 + 区名 + 当前值摘要 + ▸/▾；点整行才展开它下面的折叠体，可同时展开多个。
 // 折叠用 max-height 过渡（与「自定义提示」窗口里的 advBox 同一套路），展开动画结束后置 'none' —— 之后
 // 窗口缩放换行也不会被截断；flexShrink:0 是坑 14 的规矩（flex 容器里的折叠框必须给）。
@@ -6798,7 +6562,6 @@ function resPlayFragment(fid) {
     if (!fid) return
     if (resAudEl) { try { resAudEl.pause() } catch (err) {} resAudEl = null }
     var a = xjSound('/xiaojiang/audio-fragment?id=' + encodeURIComponent(fid))
-    // v778：资源窗口的片段试听也走音量解析器（它是"这一条片段本身的试听"，与按压音量同源）
     try { a.volume = soundVolumeOf('press') } catch (err) {}
     a.onended = function () { resAudEl = null }
     resAudEl = a
@@ -7052,7 +6815,6 @@ function usageRemindDefaultLines(isAlert) {
     { type: 'text', text: '啦，再花要变成穷光蛋啦...', size: 6, bold: true, row: 1 },
   ]
 }
-// —— 每轮消耗提示内容(v720):与余额预警/预算共用同一套模块化提醒内容;金额占位符 {cost} ——
 // 默认 = 冻结的当前生效快照(与 host usageSettingsDefaults().turnCost 逐字段一致)
 function usageTurnCostDefaultLines() {
   return [
@@ -7088,11 +6850,9 @@ function usageRemindLinesOf(cfg, isAlert) {
   if (Array.isArray(cfg.lines) && cfg.lines.length) return cfg.lines
   return usageRemindDefaultLines(isAlert)
 }
-// —— 等待交互（提问 / 授权）提示内容（v761 / #161 C5）——
 
 // （宿主 = 新用户默认；这里 = 编辑器「恢复默认」的目标，改一处必须同步另一处）。
 function usageWaitDefaultLines(kind) {
-  // v774：出厂默认内容 = 作者当前实际使用的那一套（对话名模块「[ 对话名 ]」+ 一句提示语，都带跑马灯配色）
   var isApproval = (kind === 'approval')
   return [
     { type: 'session', size: 10, bold: true, tpl: '[ {session} ]', len: 5, rgb: 'champagne', color: '' },
@@ -7105,13 +6865,11 @@ function usageWaitLinesOf(cfg, kind) {
   if (Array.isArray(cfg.lines) && cfg.lines.length) return cfg.lines
   return usageWaitDefaultLines(kind)
 }
-// 占位替换:{below} 余额预警阈值 / {amount} 今日预算阈值 / {cost} 本轮消耗金额
 function usageFillText(txt, below, amount, cost, session) {
   return String(txt || '')
     .replace(/\{below\}/g, below != null ? String(below) : '')
     .replace(/\{amount\}/g, amount != null ? String(amount) : '')
     .replace(/\{cost\}/g, cost != null ? String(cost) : '')
-  // v761：{session} = 当前对话名（wait.json 轮询回填；读不到显示「当前对话」；超长截断）
   .replace(/\{session\}/g, session != null ? String(session) : soundSessionLabel())
 
 }
@@ -7262,7 +7020,6 @@ function runApiModelAlerts() {
   } catch (err) {}
 }
 // 占位替换后的展示模块列表(深拷贝,不改配置)
-// v761（#161 C5）：第 5 个参数 session 原样透传给 usageFillText —— 等待交互的提示内容里有
 // `{session}`，要在这里（渲染/预览时）就换成对话名，否则真实泡泡与编辑器预览都会**原样显示 `{session}`**。
 // 不传（既有 alert / budget / cost 三处调用）时 usageFillText 会自己回落 soundSessionLabel()，
 // 因此这三处的行为逐字未变（它们的 lines 里本来就没有 {session}）。
@@ -7285,7 +7042,6 @@ function showUsagePopup(title, content, below, amount, rank, cfg) {
     var mods = []
     if (typeof content === 'string') mods = [{ type: 'text', text: content, size: 7, bold: true }]
     else if (Array.isArray(content)) mods = content
-    // v851：把这一条提醒/预算自己的框一并带进队列项（渲染时 sceneOpen 会用它画泡泡）
     if (mods.length && xjSysPush({
       kind: 'alert',
       mods: usageAlertModsResolved(mods, below, amount),
@@ -7296,7 +7052,6 @@ function showUsagePopup(title, content, below, amount, rank, cfg) {
     usagePopupCard(title, content, below, amount)
   } catch (err) {}
 }
-// 兜底:鲸鱼关闭/被占用时沿用居中提示卡
 function usagePopupCard(title, content, below, amount) {
   try {
     var mask = document.createElement('div')
@@ -7370,7 +7125,6 @@ function usageAggModels(daysArr) {
   })
   return Object.keys(map).map(function (k) { return { model: k, cost: map[k] } }).sort(function (a, b) { return b.cost - a.cost })
 }
-// 模型显示名(v653):官方把 V4.1-Flash 的模型名定为 v4.1-flash,旧名 legacy-v4-flash /
 // legacy-v4-vision 也仍由同一颗 V4.1-Flash 提供服务并按 Flash 计价。
 // 这里只做「友好标注」,不合并数据(历史仍区分新旧 id);悬浮显示原始 id。
 function usageModelLabel(m) {
@@ -8296,10 +8050,8 @@ var bubbleEditItems = [] // [{kind, modules?}...]; [0]=首次点击, 其余=再�
 var bubbleMoreListEl = null
 var bubbleFirstChipEl = null
 var BUBBLE_KIND_LABEL = { normal: '余额内容', random: '随机语句', custom: '自定义内容' }
-// v209 默认泡泡内容 = 与开发者当前线上生效配置一致(全新安装/恢复默认时即此体验)
 // —— 首次点击:标题文本 + 总余额 + 今日已用 + 峰谷时段
 function bubbleDefaultFirstModules() {
-  // v630:normal/首次 兜底默认 = v615 冻结出厂默认第 1 泡(靛蓝余额卡 5 模块),与「恢复默认」一致;
   // 以下旧体(macaron 版)仅在常量缺失时作兜底参照,不再作为默认内容
   try {
     var d0 = BUBBLE_DEFAULT_ITEMS && BUBBLE_DEFAULT_ITEMS[0]
@@ -8562,7 +8314,6 @@ function bubbleDefaultRandomLines() {
 }
 
 function bubbleDefaultSecondModules() {
-  // v630:random 兜底默认 = v615 冻结出厂"再次点击"并列 A 泡的随机模块(扩充句池);
   // 以下旧体(20 句老池)仅在常量缺失时作兜底参照,不再作为默认内容
   try {
     var s1 = BUBBLE_DEFAULT_ITEMS && BUBBLE_DEFAULT_ITEMS[1]
@@ -9440,7 +9191,6 @@ function bubbleDefaultModules(kind) {
 function bubbleModuleSummary(m) {
   m = m || {}
   if (m.type === 'balance') return bubbleIsModelMod(m) ? ('余额·' + ((apiModelBalanceInfo(m.modelId) || {}).name || m.modelId)) : '总余额(充值金额+赠金)'
-  // v782：赠金 / 充值余额（均为内置数值模块，无 modelId）；v787 按用户要求改显示文案
   if (m.type === 'bonus') return '赠金'
   if (m.type === 'recharge') return '充值余额'
   if (m.type === 'today') return bubbleIsModelMod(m) ? ('今日已用·' + ((apiModelBalanceInfo(m.modelId) || {}).name || m.modelId)) : '今日已用'
@@ -9461,7 +9211,6 @@ function bubbleModuleListLabel(m) {
   if (m.type === 'link') return '超链接: ' + (String(m.text || '').slice(0, 24) || '打开链接')
   if (m.type === 'random') return m.name || '随机语句' // 只显示模块名,不展示内部句子
   if (m.type === 'balance') return bubbleIsModelMod(m) ? ('余额·' + ((apiModelBalanceInfo(m.modelId) || {}).name || m.modelId)) : '总余额(充值金额+赠金)'
-  // v782：赠金 / 充值余额（v787 改显示文案）
   if (m.type === 'bonus') return '赠金'
   if (m.type === 'recharge') return '充值余额'
   if (m.type === 'today') return bubbleIsModelMod(m) ? ('今日已用·' + ((apiModelBalanceInfo(m.modelId) || {}).name || m.modelId)) : '今日已用'
@@ -9489,7 +9238,6 @@ function bubbleIsChoice(step) { return !!(step && step.kind === 'choice') }
 function bubbleChoiceOptions(step) { return (step && step.kind === 'choice' && Array.isArray(step.options)) ? step.options : [] }
 function bubbleChoiceWeight(o) { return Math.max(1, Math.round(Number(o && o.w) || 1)) }
 function bubbleSingleFromItem(itm) { return { kind: 'custom', modules: (itm && Array.isArray(itm.modules)) ? itm.modules : [] } }
-// v821（P1）：把"这一项用哪个框 / 外观覆盖"原样摘出来（编辑器重建步骤时必须带上，否则一开一存就把设置抹掉）
 function frameFieldsOf(obj) {
   var out = {}
   try {
@@ -9509,7 +9257,6 @@ function renderBubbleFirst() {
   bubbleFirstChipEl.textContent = '首次点击 · 编辑内容'
   bubbleFirstChipEl.title = '点击编辑该泡泡的内容模块(' + bubbleRowLabel(it) + ')'
 }
-// —— 触摸端判定(v636) ——
 // 触摸引发的原生 HTML5 拖拽在手机上不会正常结束,会把整个页面卡住(编辑器里所有按钮都点不动);
 // 因此只对"触摸手势"取消原生拖拽(按 pointerType=touch 的时间窗判定),不再用 (pointer: coarse)
 // 媒体查询——触屏笔记本/设备模式下它可能为真,会把电脑端的鼠标拖拽也一起废掉。
@@ -9818,7 +9565,6 @@ function bubbleDropToEnd() {
     renderBubbleMore()
   } catch (err) {}
 }
-// —— 触摸端自研排序(v635):长按 400ms 进入拖拽,行跟手上下移动,松手按落点插入 ——
 // 仅纵向排序;左右"并列/拆开"仍是桌面专属(触摸端可用行内「拆开」按钮)。
 var ROW_TOUCH_HOLD_MS = 400
 var ROW_TOUCH_SLOP = 8
@@ -9906,7 +9652,6 @@ function rowTouchMove(e) {
     try { e.preventDefault() } catch (err) {} // 拖拽期间吃掉滚动
     rowTouchDrag.dy = t.clientY - rowTouchDrag.y0
     rowTouchDrag.row.style.transform = 'translateY(' + rowTouchDrag.dy + 'px)'
-    // 落点判定(v637):手指落在某行"竖向范围内"时——
     //   左侧带 / 右侧带 → 与目标行并列(复用桌面 pairL/pairR,可替换并列侧);
     //   中间 → 按上/下半插入到该行前/后。
     // 手指不在任何行内(行间空隙/末尾空白) → 按中线判定插入位置。
@@ -9957,7 +9702,6 @@ function rowTouchFinish(apply) {
   // 复用桌面拖拽的落点应用逻辑(纵向 before/after)
   bubbleMainDragIdx = d.idx
   bubbleMainDragSide = -1
-  // 原样透传落点区域(v637 曾把 pairL/pairR 误降级为 after,导致左右并列松手不生效)
   bubbleDropZone = (d.zone === 'before' || d.zone === 'after' || d.zone === 'pairL' || d.zone === 'pairR') ? d.zone : 'after'
   bubbleDropApply(d.to)
 }
@@ -10009,11 +9753,9 @@ var bubbleEditorSnap = null
 function bubbleEditorDirty() {
   try {
     if (bubbleEditorSnap === null) return true
-    // v821：框库与保底框也算"有改动"（必须与打开时写进快照的数组完全一致，否则永远是脏的）
     return bubbleEditorSnap !== JSON.stringify([bubbleEditItems, bubbleLib, bubbleTapAdvChk.checked, framesNow()])
   } catch (err) { return true }
 }
-// v783：打开编辑器前**先从宿主重读一遍配置**。为什么必须重读：泡泡配置只在页面加载时取一次
 //   （loadBubbleCfg），之后一直用内存里的 bubbleCfg 副本；而桌面端 + 网页端（或两个标签页）会**各持一份**，
 //   谁最后点「保存」谁就把自己那份写回去 ⇒ 在 A 里删掉的模块（或模块库条目）会被 B 的过期副本**写回来**，
 //   表现就是"删了很久的自定义模块又冒出来了"。读失败时保持原值（离线/接口异常行为不变）。
@@ -10026,7 +9768,7 @@ function refreshBubbleCfgFromHost(cb) {
         if (d && d.ok && d.config) {
           bubbleCfg = d.config
           bubbleLib = (d.config.lib && Array.isArray(d.config.lib)) ? JSON.parse(JSON.stringify(d.config.lib)) : []
-          bubbleTapAdvance = d.config.tapAdvance === true // v727
+          bubbleTapAdvance = d.config.tapAdvance === true
           try { applyBubbleCfgSeq() } catch (err) {}
         }
       })
@@ -10042,7 +9784,7 @@ function openBubbleEditorWithCache() {
     closeRolePanel()
     closeAudioGroupPanel()
     bubbleLib = (bubbleCfg && bubbleCfg.lib && Array.isArray(bubbleCfg.lib)) ? JSON.parse(JSON.stringify(bubbleCfg.lib)) : []
-    bubbleTapAdvChk.checked = bubbleTapAdvance === true // v727：把已保存的开关状态显示出来
+    bubbleTapAdvChk.checked = bubbleTapAdvance === true
     var list = []
     if (bubbleCfg && Array.isArray(bubbleCfg.items) && bubbleCfg.items.length) {
       list = bubbleCfg.items.slice()
@@ -10059,27 +9801,23 @@ function openBubbleEditorWithCache() {
           var oi2 = src.options[oi] || {}
           var srcItem = oi2.item || {}
           var srcMods = Array.isArray(srcItem.modules) ? JSON.parse(JSON.stringify(srcItem.modules)) : (srcItem.kind === 'random' ? bubbleDefaultSecondModules() : [])
-          // v821：框设置要跟着走（option 与 item 两处都认，item 优先 —— 与 applyBubbleCfgSeq 一致）
           var oiFrame = Object.assign({}, frameFieldsOf(oi2), frameFieldsOf(srcItem))
           opts.push(Object.assign({ w: bubbleChoiceWeight(oi2), item: Object.assign({ kind: 'custom', modules: srcMods }, oiFrame) }, oiFrame))
         }
         if (opts.length === 1) { bubbleEditItems.push(Object.assign(bubbleSingleFromItem(opts[0].item), frameFieldsOf(opts[0]), frameFieldsOf(opts[0].item))); continue }
         if (opts.length >= 2) { bubbleEditItems.push(Object.assign({ kind: 'choice', options: opts }, frameFieldsOf(src))); continue }
       }
-      // v821：单选步骤同样要带上框设置（丢了它 = 打开一次编辑器再保存就把每泡泡的框抹掉）
       bubbleEditItems.push(Object.assign({
         kind: src.kind === 'random' ? 'random' : (src.kind === 'custom' ? 'custom' : 'normal'),
         modules: src.modules ? JSON.parse(JSON.stringify(src.modules)) : undefined,
       }, frameFieldsOf(src)))
     }
-    bubbleEditorSnap = JSON.stringify([bubbleEditItems, bubbleLib, bubbleTapAdvChk.checked, framesNow()]) // v727 含开关；v821 含框库与保底
+    bubbleEditorSnap = JSON.stringify([bubbleEditItems, bubbleLib, bubbleTapAdvChk.checked, framesNow()])
     renderBubbleEditor()
-    // v821（P1）：窗口打开时刷新框库行（保底框名可能变了）+ 收起残留的下拉
     try { frameLibToggle(false); frameLibRefresh() } catch (err) {}
     bubbleMask.style.display = 'flex'
   } catch (err) {}
 }
-// v840（用户报"点取消后，换的泡泡框仍然生效"）：
 //   框库/保底是**立即生效**的（换框要马上在桌面上看到），所以「取消」时必须把它们一起还原 ——
 //   快照 bubbleEditorSnap 的第 4 项就是打开窗口那一刻的 { frames, defaultFrameId }（framesNow()）。
 //   注意只有"取消"才还原；「保存」走 saveBubbleCfg 落盘，绝不能还原。
@@ -10100,7 +9838,6 @@ function bubbleEditorRestoreFrames() {
 function closeBubbleEditor() {
   bubbleMask.style.display = 'none'
   bubbleEditorSnap = null
-  // v826：窗口关了，挂在 body 上的浮层下拉也必须跟着收（否则它会飘在别的东西上面）
   try { frameMenuCloseAll() } catch (err) {}
 }
 function bubbleEditorReset() {
@@ -10114,12 +9851,9 @@ function bubbleEditorSave() {
     var doSave = function () {
       var items = []
       for (var i = 0; i < bubbleEditItems.length; i++) items.push(bubbleStepToSaved(bubbleEditItems[i]))
-      // v821（P1）：删过框或框库变动后，把"指向已不存在框"的引用改回保底（决策 3：保存时改写并提示一次）
       var scrubbed = framesScrubDanglingRefs(items)
-      // v727：开关随本窗口的「保存」一起落盘；保存成功后立即生效（不必重载）
       var tapAdv = bubbleTapAdvChk.checked === true
       var payload = { v: 1, items: items, lib: bubbleLib, tapAdvance: tapAdv }
-      // v815：框库只在"需要持久化"时写（有自定义框 / 曾经写过 / 保底改过）⇒ 老配置零 churn
       try {
         if (framesShouldPersist()) {
           var fnow = framesNow()
@@ -10131,7 +9865,6 @@ function bubbleEditorSave() {
         if (ok !== false) {
           bubbleTapAdvance = tapAdv
           closeBubbleEditor()
-          // v821：被删掉的框留下的引用已改回保底框 ⇒ 明确提示一次（决策 3）
           if (scrubbed > 0) {
             try { xjToast('有 ' + scrubbed + ' 处泡泡原本用的框已删除，已改回保底框', 'ok', 2600) } catch (err) {}
           }
@@ -10145,7 +9878,6 @@ function bubbleEditorSave() {
 }
 // 编辑器步骤 → 落盘配置项(单选 → custom;并列 → choice {options:[{w,item}]})
 function bubbleStepToSaved(step) {
-  // v815：把"本泡泡用哪个框 + 外观覆盖"原样带到落盘结构里（没有就不写，老配置零 churn）
   var frameExtra = {}
   try {
     if (step && typeof step.frameId === 'string' && step.frameId) frameExtra.frameId = step.frameId
@@ -10156,7 +9888,6 @@ function bubbleStepToSaved(step) {
       var itm = (o && o.item) || {}
       var mods = Array.isArray(itm.modules) ? itm.modules : bubbleDefaultModules(itm.kind === 'random' ? 'random' : 'normal')
       bubbleRowsCanon(mods) // F2:保存前规范化行键
-      // v815：并列两侧各自带自己的框（A/B 泡可以不同框）
       var sideExtra = {}
       try {
         if (o && typeof o.frameId === 'string' && o.frameId) sideExtra.frameId = o.frameId
@@ -10223,9 +9954,7 @@ function openBubbleItem(idx, side) {
     bubbleItemMask.style.display = 'flex'
     renderBubblePal()
     renderBubblePv()
-    // v821（P1·F2）：刷新"这个泡泡用哪个框"那一行（开着窗口时改过保底框也要跟着变）
     try { frameStepToggle(false); frameStepRefresh() } catch (err) {}
-    // v827：原来的「外观覆盖（可选）」小节已按用户要求整段删除（这里不再需要初始化它）
   } catch (err) {}
 }
 // W2 顶部 A/B 侧切换(仅并列步骤显示)
@@ -10252,7 +9981,7 @@ function closeBubbleItem() {
   bubbleEditItemIdx = -1
   bubbleEditSide = -1
   if (bubbleItemSideEl) bubbleItemSideEl.innerHTML = ''
-  try { frameMenuCloseAll() } catch (err) {} // v826：同上，浮层下拉跟着窗口一起收
+  try { frameMenuCloseAll() } catch (err) {}
 }
 // ===== 快速编辑悬浮窗:文本模块(完整内容+样式,带实例预览)与随机语句单句 =====
 var qeditEl = null
@@ -10279,7 +10008,6 @@ function qeditEnsure() {
           e.target.closest('.xj-rgbhead') || e.target.closest('.xj-custbtn') ||
           e.target.closest('.xj-fontwrap') || e.target.closest('.xj-usagepanel') ||
           e.target.closest('.xj-usage-mask') || e.target.closest('.xj-resmask'))) return
-      // 锚点按钮本身不算"外面":交给它的 click 处理函数做开/关切换(v723)
       try {
         if (qeditAnchorIs(e.target)) return
       } catch (err) {}
@@ -10297,7 +10025,6 @@ function qeditClose() {
   if (qeditEl) qeditEl.style.display = 'none'
   qeditCtx = null
 }
-// v723:悬浮编辑窗的"同一个按钮再点一次 = 关闭"。
 // 背景:document 级 pointerdown 会先把浮窗关掉——点到**触发它的那个按钮**也算"点在外面";
 // 若该按钮的 click 处理函数无条件重开,就表现为"再点一次仍然弹出来"(关不掉)。
 // 所以:pointerdown 放过当前锚点按钮,由这里判断"同一锚点 → 关",否则照常打开。
@@ -10451,10 +10178,9 @@ function qStyleChecksBuild(getBool, setBool) {
   })
   return row
 }
-// —— 文本模块:完整悬浮编辑(内容/字体字号/样式颜色),实时刷新鲸鱼形预览 ——
 function openQuickTextEditor(m, anchorBtn) {
   if (!m || (m.type !== 'text' && m.type !== 'link')) return
-  if (qeditToggleClose(anchorBtn)) return // v723:同一按钮再点 = 关闭
+  if (qeditToggleClose(anchorBtn)) return
   qeditClose()
   var box = qeditEnsure()
   box.innerHTML = ''
@@ -10530,7 +10256,6 @@ function openQuickTextEditor(m, anchorBtn) {
   box.appendChild(grpT)
   cc.sync(curColor, m.color || '#203170', function (hex) { m.color = hex; changed() })
   bgt.sync(bgCurT, m.bg || '#dbe4f5', function (hex) { m.bg = hex; changed() })
-  // 位置:鲸鱼形预览框正上方、宽度略小于预览框宽
   try {
     var pr = bubblePvPrevEl.getBoundingClientRect()
     qeditPlace(pr, Math.max(230, Math.round(pr.width - 24)), true)
@@ -10571,7 +10296,7 @@ function sessionLenRowBuild(rowFactory, labelFactory, m, changed) {
 }
 function openQuickModuleEditor(m, anchorBtn) {
   if (!m || bubbleIsImgMod(m) || m.type === 'random' || m.type === 'text') return
-  if (qeditToggleClose(anchorBtn)) return // v723:同一按钮再点 = 关闭
+  if (qeditToggleClose(anchorBtn)) return
   qeditClose()
   var box = qeditEnsure()
   box.innerHTML = ''
@@ -10624,7 +10349,6 @@ function openQuickModuleEditor(m, anchorBtn) {
     box.appendChild(r)
   }
   tplRow()
-  // v769：对话名模块的「保留长度」（与整窗编辑器共用同一份实现；这里改了会实时刷新预览）
   if (m.type === 'session') box.appendChild(sessionLenRowBuild(qRow, qLabel, m, changed))
   // 订阅额度模块的「显示样式」= 选时间窗口（多窗口厂商，如 OpenCode Go 的 5h / 周 / 月）
   if (m.type === 'plan' && (apiPlanMultiWin(m.modelId) || apiPlanWinList(m.modelId))) {
@@ -10738,7 +10462,7 @@ function openQuickModuleEditor(m, anchorBtn) {
 // —— 随机语句单句:悬浮编辑(内容+样式,无实例预览) ——
 function openQuickSentenceEditor(line, mod, rowTx, anchorBtn) {
   if (!line) return
-  if (qeditToggleClose(anchorBtn)) return // v723:同一行的 ✎ 再点 = 关闭
+  if (qeditToggleClose(anchorBtn)) return
   qeditClose()
   var box = qeditEnsure()
   box.innerHTML = ''
@@ -10808,15 +10532,12 @@ function renderBubblePal() {
   var defs = [
     { key: 'text', label: '文本', cb: function () { bubbleModuleAdd({ type: 'text', text: '新内容', size: 6, bold: true }) } },
     { key: 'balance', label: '总余额(充值金额+赠金)', pin: true, cb: function () { bubbleModuleAdd({ type: 'balance', size: 11, tpl: '{balance_ds}' }) } },
-    // v782：把「总余额」拆出的两个分量各自做成模块 —— 赠金（未过期赠送余额）与充值余额。
     //   ⚠️ 上面那条 `balance` / `{balance_ds}` 的**代码名字与行为一律不动**（历史泡泡与已保存的模块里
-    //   存的是 type/tpl 字面量，改代码名会让老内容显示不出来）；v787 只按用户要求改了**显示文案**。
     { key: 'bonus', label: '赠金', pin: true, cb: function () { bubbleModuleAdd({ type: 'bonus', size: 11, tpl: '{bonus_ds}' }) } },
     { key: 'recharge', label: '充值余额', pin: true, cb: function () { bubbleModuleAdd({ type: 'recharge', size: 11, tpl: '{recharge_ds}' }) } },
     { key: 'today', label: '今日已用', pin: true, cb: function () { bubbleModuleAdd({ type: 'today', size: 1, tpl: '今日已用 {expense_ds}' }) } },
     { key: 'peak', label: '峰谷时段', pin: true, cb: function () { bubbleModuleAdd({ type: 'peak', size: 4, peakColor: '#e0433f', offColor: '#2fa24c', tpl: '{status}' }) } },
     { key: 'nextpeak', label: '时段倒计时', pin: true, cb: function () { bubbleModuleAdd({ type: 'peak', size: 6, bold: true, peakStyle: 'count', peakColor: '#e0433f', offColor: '#2fa24c', tpl: '{countdown}' }) } },
-    // v768：对话名模块（内容 = 当前对话标题；「保留长度」可在模块编辑器里改）
     { key: 'session', label: '对话名', pin: true, cb: function () { bubbleModuleAdd({ type: 'session', size: 4, bold: true, tpl: '{session}', len: WAIT_SESSION_MAX }) } },
     { key: 'random', label: '随机语句', cb: function () { bubbleModuleAdd(bubbleCloneModule(bubbleDefaultSecondModules()[0])) } },
     { key: 'link', label: '超链接', cb: function () { bubbleModuleAdd(bubblePaletteModule('link')) } },
@@ -10827,7 +10548,7 @@ function renderBubblePal() {
     (function (d) {
       var chip = document.createElement('div')
       chip.className = 'xj-palchip'
-      chip.setAttribute('data-pal', d.key) // v639 触摸端长按拖拽用
+      chip.setAttribute('data-pal', d.key)
       chip.textContent = d.label
       chip.title = d.pin ? '内置数值模块(内容锁定)' : '点击加入泡泡'
       chip.draggable = true
@@ -10930,7 +10651,7 @@ function renderBubblePal() {
       chip.title = '从模块库加入: ' + lb.name
       var body = document.createElement('div')
       body.className = 'xj-palchip'
-      body.setAttribute('data-pal', 'lib:' + lb.id) // v639 触摸端长按拖拽用
+      body.setAttribute('data-pal', 'lib:' + lb.id)
       body.textContent = '▦ ' + lb.name
       body.draggable = true
       body.addEventListener('click', function (e) { e.stopPropagation(); bubbleModuleAdd(bubbleCloneModule(lb.module)) })
@@ -11035,8 +10756,6 @@ function bubblePvRowCommit(rows) {
 function bubbleModuleEdit(m, anchorBtn) {
   try {
     if (m && (m.type === 'text' || m.type === 'link')) { openQuickTextEditor(m, anchorBtn); return }
-    // v769：对话名也走悬浮编辑（像文本那样边改边看效果），不再开整窗编辑器
-    // v782：赠金 / 充值余额同样是内置数值模块 ⇒ 也走悬浮编辑（内容锁定，只调字号/颜色/模板）
     if (m && (m.type === 'balance' || m.type === 'bonus' || m.type === 'recharge' || m.type === 'today' || m.type === 'peak' || m.type === 'nextpeak' || m.type === 'session')) { openQuickModuleEditor(m, anchorBtn); return }
     openModuleEditor(m, function (saved) { if (saved) renderBubblePv() })
   } catch (err) {}
@@ -11136,7 +10855,6 @@ function bubblePvPaletteToRow(key, ri) {
 function bubblePaletteModule(key) {
   if (key === 'text') return { type: 'text', text: '新内容', size: 6, bold: true }
   if (key === 'balance') return { type: 'balance', size: 11, tpl: '{balance_ds}' }
-  // v782：赠金 / 充值余额（拖拽路径；与上面「总余额(充值金额+赠金)」并列的两个内置数值模块）
   if (key === 'bonus') return { type: 'bonus', size: 11, tpl: '{bonus_ds}' }
   if (key === 'recharge') return { type: 'recharge', size: 11, tpl: '{recharge_ds}' }
   if (key === 'today') return { type: 'today', size: 1, tpl: '今日已用 {expense_ds}' }
@@ -11170,7 +10888,6 @@ function bubblePaletteModule(key) {
   }
   return null
 }
-// —— W2「编辑 第n次点击内容」触摸端自研拖拽(v639) ——
 // 桌面用 HTML5 拖放,触摸端不工作且可能卡死;这里长按 400ms 进入拖拽,落点规则与桌面 dragover 一致:
 //   · 模块块:拖到某行左/右 20% 边带 = 并入该行首/尾;上/下半 = 另起一行插到该行上/下;空白区 = 另起一行到末尾
 //   · 行手柄 ⠿:整行排序(仅上/下);空白区 = 移到最后
@@ -11491,7 +11208,6 @@ function renderBubblePv() {
   // 真实泡泡形预览
   try {
     var rw = (root && (root.offsetWidth || root.getBoundingClientRect().width)) || 280
-    // v825（P3）：把"这个泡泡实际会用到的框 + 外观覆盖"交给预览 ⇒ 改覆盖/换框时预览立刻跟着变
     //   （运行期读的是 item，所以这里也按 item 解析，与真实泡泡同一条规则）
     var fr = null
     var ov = null
@@ -11529,14 +11245,12 @@ function bubbleItemSave() {
   })
 }
 function bubbleItemResetToDefault() {
-  // 用户 v630 确认:任何"第n次点击"泡(含并列 A/B)恢复默认 = 还原成首次点击泡的内容(靛蓝余额卡)
   showConfirm('恢复该泡泡为默认内容(与首次点击泡一致)?', function () {
     var it = bubbleEditTarget()
     if (it) {
       var mods = []
       try {
         var src = null
-        // 优先取当前生效配置的首次点击泡;无配置/为并列时回退到 v615 冻结出厂默认第 1 泡
         if (bubbleCfg && Array.isArray(bubbleCfg.items) && bubbleCfg.items.length) {
           var f0 = bubbleCfg.items[0]
           if (f0 && !bubbleIsChoice(f0) && Array.isArray(f0.modules)) src = f0
@@ -11601,13 +11315,11 @@ bubbleAddBtn.className = 'xj-bubadd'
 bubbleAddBtn.textContent = '+ 添加泡泡(点完上一个后显示下一个)'
 bubbleAddBtn.addEventListener('click', bubbleAddMore)
 bubbleCard.appendChild(bubbleAddBtn)
-// ===== v821（P1·F1）：泡泡框库（入口在「点按角色推进泡泡队列」上方、分割线下方） =====
 
 // 下拉每项 = 缩略图（**只画大泡泡**）+ 名字 + 4 个图标按钮（置顶 / 编辑 / 复制 / 删除）+ 底部「+ 新建泡泡框」。
 // 语义（决策记录 §10）：内置框只读（编辑/删除禁用，可复制）；置顶只影响排序；删框时若仍被引用 ⇒ 保存时改写为保底并提示。
 var frameLibRow = document.createElement('div')
 frameLibRow.className = 'xj-bubsec'
-// v824 曾经在这里加 `position:relative` 想让下拉"别开在屏幕外"；**v826 起不再需要**：
 //   下拉已改成**浮层**（挂 body + fixed，见 frameMenuSetOpen()）⇒ 它既不会开在屏幕外，
 //   也不会再把「自定义泡泡」卡片撑长（用户反馈：展开下拉会把整个菜单拉长）。
 frameLibRow.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#203170;border-top:1px solid rgba(32,49,112,.22);margin-top:8px;padding-top:8px'
@@ -11615,7 +11327,6 @@ var frameLibBtn = document.createElement('button')
 frameLibBtn.type = 'button'
 
 frameLibBtn.className = 'xj-roleimport xj-frameanchor xj-framebtn'
-// v831（用户要求）：文字**居中**、▾ **右对齐** ⇒ 按钮里放两层（箭头绝对定位在最右，正文占满整行居中）
 frameLibBtn.style.cssText = 'flex:1 1 auto;position:relative;text-align:center;min-width:0;padding-right:22px'
 var frameLibBtnText = document.createElement('span')
 frameLibBtnText.className = 'xj-framebtntext'
@@ -11630,7 +11341,6 @@ var frameLibMenu = document.createElement('div')
 frameLibMenu.className = 'xj-rgbmenu xj-framemenu'
 frameLibRow.appendChild(frameLibMenu)
 bubbleCard.appendChild(frameLibRow)
-// v833：文字写进内层 span；万一 span 没建成/被清掉，兜底写进按钮本身（出口不能变成空白）
 function frameLibSetLabel(txt) {
   try {
     var s = String(txt == null ? '' : txt)
@@ -11649,7 +11359,6 @@ function frameLibLabelText() {
 function frameLibRefresh() {
   try { frameLibSetLabel(frameLibLabelText()) } catch (err) {}
 }
-// v831：刚复制出来的那张卡片要有一段"进场"过渡（用户要求）
 var frameLibNewId = ''
 function frameLibToggle(force) {
   frameLibOpen = (force === undefined) ? !frameLibOpen : !!force
@@ -11658,14 +11367,12 @@ function frameLibToggle(force) {
     else frameMenuSetClosed(frameLibMenu)
   } catch (err) {}
 }
-// ===== v826：框库 / 每泡泡两个下拉共用的"浮层 + 自动收口" =====
 // 为什么要改（用户反馈两点）：
 
 //   ② 点别处它不会自己收。
 
 //   层级取 `max(26010, visibleTopZ()+10)`（不会被任何窗口盖住）。收口有四条：点别处 / 滚动 / 缩放窗口 / 关窗。
 var frameMenuOpenEl = null
-// v850：每个浮层菜单一个"收起动画计时器"（重复收起/再次展开时要能取消掉）
 var frameMenuCloseTimers = {}
 function frameMenuSetOpen(menu, anchor) {
   try {
@@ -11700,7 +11407,6 @@ function frameMenuSetClosed(menu) {
   } catch (err) {}
   
   if (frameMenuOpenEl === menu) frameMenuOpenEl = null
-  // v838（用户报"收起后要点两次才能再打开"）：**把打开标记一起复位**。
   //   根因：点别处收起时只摘了 class，`frameLibOpen` 还是 true ⇒ 下一次点按钮时
   //   `frameLibToggle()` 先把它切成 false（看着像"这次点击被吞了"），再点一次才真正打开。
   try { if (menu === frameLibMenu) frameLibOpen = false } catch (err) {}
@@ -11714,7 +11420,6 @@ try {
     document.addEventListener('pointerdown', function (e) {
       if (!frameMenuOpenEl) return
       try {
-        // v838（用户报"删框的二次确认一弹出来，下拉就自己收了，想继续编辑还得再点开"）：
         
         if (e.target && e.target.closest && (e.target.closest('.xj-framemenu') || e.target.closest('.xj-frameanchor') ||
           e.target.closest('.xj-confirmmask') || e.target.closest('.xj-confirmwin') ||
@@ -11786,7 +11491,6 @@ function framesScrubDanglingRefs(items) {
 }
 function frameLibBuild() {
   try {
-    // v834（用户要求）：重建前先把每张卡片的位置记下来 —— 重建后让**挪了位的老卡片平滑滑过去**
     //   （FLIP：先量旧位置 → 重建 → 反向位移做起点 → 下一帧 transition 回 0）。
     //   以前只有"新卡片弹出来"，老卡片是"啪"地跳到新位置。
     var flipBefore = []
@@ -11804,7 +11508,6 @@ function frameLibBuild() {
     } catch (err) {}
     frameLibMenu.innerHTML = ''
     var f = framesNow()
-    // v829（用户给了样图）：下拉内容改成**卡片网格** —— 顶部一条通栏「＋ 新建」，
     // 下面每张卡片 = 大泡泡缩略图 + 一条图标脚（置顶/编辑/复制/删除），当前保底框高亮。
     
     var add0 = document.createElement('div')
@@ -11821,7 +11524,6 @@ function frameLibBuild() {
     frameLibMenu.appendChild(grid)
     f.frames.forEach(function (frame) {
       var row = document.createElement('div')
-      // v831（用户样图）：默认**只看缩略图**；鼠标悬浮时才出现"顶部名字胶囊 + 底部图标脚"
       row.className = 'xj-fcard' + (frame.id === f.defaultFrameId ? ' xj-fcard-on' : '') +
         (frame.id === frameLibNewId ? ' xj-fcard-new' : '')
       row.title = frame.name + (frame.builtin ? '（内置，只读）' : '')
@@ -11842,7 +11544,6 @@ function frameLibBuild() {
       var acts = document.createElement('span')
       acts.className = 'xj-facts'
       foot.appendChild(acts)
-      // 选择（点这张卡片）= 设为保底，并且**自动收回下拉**（v849：用户要求选完就收）
       row.addEventListener('click', function (e) {
         try { e.stopPropagation() } catch (err) {}
         f.defaultFrameId = frame.id
@@ -11862,7 +11563,6 @@ function frameLibBuild() {
         } catch (err) {}
       }, frame.builtin))
       acts.appendChild(frameIconBtn('edit', frame.builtin ? '内置框只读：请先「复制」再改' : '编辑这个泡泡框', function () {
-        // v823（P2）：接入真正的形状编辑器（P1 时这里只给一句提示）
         openFrameEditor('edit', frame.id)
       }, frame.builtin))
       acts.appendChild(frameIconBtn('copy', '复制成一个新的框（可再编辑）', function () {
@@ -11873,12 +11573,11 @@ function frameLibBuild() {
           copy.builtin = false
           copy.createdAt = Date.now()
           copy.pinned = 0
-          // v825（P3）：复制内置框时把安全区落成"历史文字框"⇒ 副本的文字位置与内置框一致
           if (frame.builtin === true || frame.id === BUILTIN_FRAME_ID) copy.safe = frameLegacySafe()
           f.frames.push(copy)
           var sorted = framesNorm(f.frames, f.defaultFrameId)
           bubbleFrames = sorted
-          frameLibNewId = copy.id // v831：新卡片带一段进场过渡
+          frameLibNewId = copy.id
           frameLibRefresh(); frameLibBuild()
         } catch (err) {}
       }))
@@ -11900,7 +11599,6 @@ function frameLibBuild() {
       }, frame.builtin))
       grid.appendChild(row)
     })
-    // v834：FLIP 的 Last/Invert/Play —— 老卡片挪位就滑过去；新卡片（不在 flipBefore 里）走进场动画
     try {
       var newCards = frameLibMenu.querySelectorAll ? frameLibMenu.querySelectorAll('.xj-fcard') : []
       for (var ni = 0; ni < newCards.length; ni++) {
@@ -11928,7 +11626,6 @@ function frameLibBuild() {
     frameLibRefresh()
   } catch (err) {}
 }
-// v727：点按角色推进泡泡队列（设置只在「自定义泡泡」窗口里，随本窗口的「保存」一起落盘）
 var bubbleTapAdvRow = document.createElement('div')
 bubbleTapAdvRow.className = 'xj-bubsec'
 bubbleTapAdvRow.style.display = 'flex'
@@ -11948,7 +11645,6 @@ bubbleTapAdvLab.setAttribute('for', 'xj-tapadv')
 bubbleTapAdvLab.style.cursor = 'pointer'
 bubbleTapAdvLab.style.fontSize = '12px'
 bubbleTapAdvLab.textContent = '点按角色推进泡泡队列'
-// v777（用户要求）：原来跟在标签后面的那一行说明字（「关闭＝点角色回到第 1 个泡泡；开启＝点一下往后一个」）
 
 // 「提示与音效设置」面板底部那一行同款。说明里顺带把原来 title 里的完整描述也写进去。
 // v777b（2026-09-27 追加要求）：? 圈圈放在**文字后面**，并把与文字的间距收紧（同面板那处）。
@@ -11978,7 +11674,6 @@ function bubbleBtn(label, cls, fn) {
   return b
 }
 bubbleBtns.appendChild(bubbleBtn('取消', 'xj-bubbtn-no', function () {
-  // v840：取消 = 连"框库/保底"的改动一起丢弃（换框是立即生效的，不还原就会"取消不掉"）
   var leave = function () { bubbleEditorRestoreFrames(); closeBubbleEditor() }
   // 未做任何修改:直接关闭,不再二次确认
   if (bubbleEditorDirty()) showConfirm('放弃未保存的更改?', leave)
@@ -12020,16 +11715,13 @@ bubbleItemCard.appendChild(bubbleSecPal)
 bubblePalEl = document.createElement('div')
 bubblePalEl.className = 'xj-bubpal'
 bubbleItemCard.appendChild(bubblePalEl)
-// ===== v821（P1·F2）：这个泡泡用哪个框（在「泡泡内容预览」分割线上方） =====
 // 只提供**预览 / 置顶 / 选择**（用户决策：不进编辑与删除）；另有「跟随保底」= 清掉本泡泡的框。
 // 写入位置：单选步骤写在步骤上；并列步骤写在**对应那一侧**（与落盘结构一致）。
 var frameStepRow = document.createElement('div')
 frameStepRow.className = 'xj-bubsec'
-// v824 曾在这里加 `position:relative`；**v826 起不需要**：下拉已改成浮层（见 frameMenuSetOpen()）
 frameStepRow.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#203170'
 var frameStepBtn = document.createElement('button')
 frameStepBtn.type = 'button'
-// v849（用户要求）：与「自定义泡泡」里的框下拉同款 —— 文字居中、▾ 右对齐（两层结构）
 frameStepBtn.className = 'xj-roleimport xj-frameanchor xj-framebtn'
 frameStepBtn.style.cssText = 'flex:1 1 auto;position:relative;text-align:center;min-width:0;padding-right:22px'
 var frameStepBtnText = document.createElement('span')
@@ -12064,7 +11756,6 @@ function frameStepCurrent() {
   var id = host && host.frameId ? String(host.frameId) : ''
   return id ? frameById(id) : null
 }
-// ===== v851（第 4 条）：系统泡泡各自的"泡泡框" =====
 // 覆盖：每轮消耗(cost) / 余额预警(alert) / 今日预算(budget) / 提问与授权(wait)。
 // 落点：usageSet 里各自配置的 `frameId`（宿主 writeUsageSettings() 是**逐键 Object.assign**、
 //   没有字段白名单 ⇒ 新字段直接透传落盘，**不需要改宿主、也不用重启**）。
@@ -12088,7 +11779,6 @@ function sysFrameIdOf(kind) {
 // 通用"泡泡框选择器"：按钮（文字居中 + ▾ 右对齐）+ 与 W2/F1 同款的卡片网格下拉
 //   —— 没有"＋ 添加新泡泡"那一行、也没有卡片下方四个编辑按钮（这里只负责选）。
 // ⚠️ 不复用 lib 里的开关变量（frameLibOpen/frameStepOpen）：**以 frameMenuOpenEl 为准**判断开合，
-//    这样"点别处收起"之后不会残留"还以为开着"的状态（v838 踩过的两次点击才开的老坑）。
 function framePickButton(curId, onPick) {
   var wrap = document.createElement('span')
   wrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0'
@@ -12176,7 +11866,6 @@ function frameStepSet(id) {
       else delete host.item.frameId
     }
     frameStepRefresh()
-    // v857（用户反馈）：换框后下面的**实时预览**要立刻跟着变 —— 之前只刷了按钮文字，
     //   预览要等下一次别的操作才重画（那段真实泡泡预览在 renderBubblePv() 里）。
     try { if (typeof renderBubblePv === 'function') renderBubblePv() } catch (err) {}
   } catch (err) {}
@@ -12188,7 +11877,6 @@ function frameStepToggle(force) {
     frameStepMenu.innerHTML = ''
     var host = frameStepHost()
     var curId = host && host.frameId ? String(host.frameId) : ''
-    // v849（用户要求）：内容样式与「自定义泡泡」的框库**一致**（同一套卡片网格 + 缩略图 + 悬浮出名字），
     //   但**去掉**"＋ 添加新泡泡"那一行，也**去掉**卡片下面那四个编辑按钮 —— 这里只负责"选"。
     var grid2 = document.createElement('div')
     grid2.className = 'xj-fgrid'
@@ -12218,13 +11906,11 @@ function frameStepToggle(force) {
     framesNow().frames.forEach(function (frame) {
       stepCard(frame, frame.name + (frame.builtin ? '（内置）' : ''), function () { frameStepSet(frame.id) }, false)
     })
-    frameMenuSetOpen(frameStepMenu, frameStepBtn) // v826：浮层（不再撑高卡片、点别处自收）
+    frameMenuSetOpen(frameStepMenu, frameStepBtn)
     frameStepRefresh()
   } catch (err) {}
 }
-// ===== v827（用户要求）：W2 里的「外观覆盖（可选）」小节**整段删掉** =====
 // 用户的原始提示词只要求这里"添加自选泡泡框的下拉菜单…只提供预览、置顶与选择"，不要求逐泡泡的外观微调；
-// v826 又进一步要求"只提供已有框的选择，不提供其他调整"⇒ 这一节（v825 加的）撤掉。
 // ⚠️ 删的只是 **UI**：`frameOverride` 仍在数据模型/净化/落盘/渲染里（`mergeSlotPaint()` 照旧合并，
 //   `frameFieldsOf()`/`bubbleStepToSaved()` 照旧带它）—— 老配置里若已有覆盖值，行为与渲染一字不变。
 var bubbleSecPv = document.createElement('div')
@@ -12403,7 +12089,6 @@ function visibleTopZ() {
   
   // toast 刻意不列入（它是永远的最顶层，不该让别的层去追它）。
   
-  // 0.3.8 曾在这里写了一个并不存在的 `usageMask` —— 数组字面量在**构造时**就抛 ReferenceError，
   // 于是 visibleTopZ() 每次调用都失败、又被调用方的空 catch 吞掉：自绘下拉的层级停在下拉样式表里的
   
   // 现在单个名字写错最多只少算那一层，不会让整条层级链失效；`_z-audit-check.mjs` 会核对
@@ -12758,7 +12443,6 @@ function bubbleFontEditRow(getVal, setVal) {
 }
 function moduleTypeName(t, m) {
   if (t === 'balance') return '总余额(充值金额+赠金)'
-  // v782：赠金 / 充值余额两个数值模块的类型名（v787 改显示文案）
   if (t === 'bonus') return '赠金'
   if (t === 'recharge') return '充值余额'
   if (t === 'today') return '今日已用'
@@ -13394,7 +13078,6 @@ function renderModuleEditor() {
       moduleBodyEl.appendChild(note)
       // F1:整句文案模板(如「今日已用 {值}」;留空=默认)
       moduleTplRow()
-      // v768/v769：对话名模块额外给「保留长度」（与悬浮编辑器共用同一份实现；
       // 悬浮窗改了会实时刷新预览，这里点保存才落盘）
       if (m.type === 'session') {
         moduleBodyEl.appendChild(sessionLenRowBuild(function () {
@@ -13516,7 +13199,6 @@ function openModuleEditor(m, onSave, isNew) {
     moduleOnSave = onSave || null
     moduleEditNew = !!isNew
     renderModuleEditor()
-    // v744：模块编辑器从泡泡编辑器(20500)/资源管理(20300)里打开时，固定 20500 会与父窗口同层
     // （只靠 DOM 顺序决定谁在上面），这里统一抬到"当前最高层之上"
     xjLayerUp(moduleMask, 20500)
     moduleMask.style.display = 'flex'
@@ -13840,7 +13522,7 @@ function openGifRoleModal(dataUrl, fileName, animType) {
   }
   gifNameInput.value = ''
   gifPreviewImg.src = dataUrl
-  xjLayerUp(gifMask, 20000) // v744：同上，GIF 窗口也可能从资源管理/泡泡编辑器里打开
+  xjLayerUp(gifMask, 20000)
   gifMask.style.display = 'flex'
 }
 function hideGifRoleModal() {
@@ -14193,7 +13875,6 @@ bubbleBox.className = 'xj-pop'
 //     展示时若整段重写 `bubbleBox.innerHTML`，就会把**内容和动图一起删掉**（用户实测"泡泡内什么都不显示了"）。
 //     所以运行期只重写这层专属容器，兄弟节点一个都不碰。
 //   ⚠️ 内置经典框的输出与历史写死值**逐字符一致**（探针 `_v815` 冻结比对），所以外观零变化。
-//   ⚠️ 再包一层兜底：无论渲染器怎么抽风，都不能让挂件在初始化时挂掉（v815 首版就是这么消失的）。
 var bubbleShapeBox = document.createElement('div')
 bubbleShapeBox.className = 'xj-shapewrap'
 try {
@@ -14215,22 +13896,18 @@ bubbleBox.addEventListener('click', function (e) {
   e.stopPropagation()
   if (!bubbleShown) return
   if (costBubbleActive) {
-    // 消耗金额泡泡：点击关闭（确认）
     hideCostBubble()
     return
   }
-  // 点击泡泡 = 跳到下一项；已是最后一项则关闭（点鲸鱼才是从队列开头开始）
   bubbleNext()
 })
 
-// ===== v785：桌面客户端「窗口控件带」不进入挂件的可移动范围 =====
 // 背景（用户 2026-10-02 反馈）：客户端右上角的最小化/最大化/关闭会盖在泡泡上方。
 // 查证：Antigravity 桌面端产品窗口用 Electron `titleBarStyle:'hidden'` + **`titleBarOverlay`**
 //   （主进程写死 height:40；macOS 是 `hiddenInset` + 左上 traffic light）—— 那三个键由**浏览器引擎**
 //   画在所有页面内容之上 ⇒ **CSS/z-index 永远盖不过去**（不是我们层级写低了）。
 // 修法（用户指定）：不做层级对抗、也不平移泡泡，而是**把整条顶带排除在挂件的可移动范围之外**：
 //   挂件顶边（root.top）一律 ≥ 叠层下沿 ⇒ 画在 root 内部的泡泡自然也在带下，
-//   而鲸鱼与泡泡的相对位置**完全不变**（比"泡泡自己下移"更干净）。
 var DESKTOP_TITLEBAR_FALLBACK = 44 // 主进程 titleBarOverlay.height = 40，+4 余量
 function desktopTitlebarBottom() {
   var wco = null
@@ -14279,6 +13956,22 @@ agyPillEl.addEventListener('click', function (e) {
     else showBubble()
   } catch (err) {}
 })
+var xjPillFlashTimer = null
+function xjFlashAgyPill() {
+  try {
+    if (!agyPillEl) return
+    if (xjPillFlashTimer) { clearTimeout(xjPillFlashTimer); xjPillFlashTimer = null }
+    agyPillEl.classList.remove('xj-agy-refreshing')
+    void agyPillEl.offsetWidth
+    agyPillEl.classList.add('xj-agy-refreshing')
+    var clear = function () {
+      try { agyPillEl.classList.remove('xj-agy-refreshing') } catch (err) {}
+      if (xjPillFlashTimer) { clearTimeout(xjPillFlashTimer); xjPillFlashTimer = null }
+    }
+    agyPillEl.addEventListener('animationend', clear, { once: true })
+    xjPillFlashTimer = setTimeout(clear, 640)
+  } catch (err) {}
+}
 function xjQuotaPctClass(pct) {
   if (typeof pct !== 'number' || !isFinite(pct)) return 'xj-agy-pct-na'
   if (pct > 75) return 'xj-agy-pct-green'
@@ -14543,7 +14236,6 @@ var state = {
   top: 0,
   balance: null,
   currency: null,
-  // v781：余额的两个分量（赠金 / 充值余额）。宿主在 API key 路与 Antigravity 账号路都会下发；
   //   取不到时保持 null ⇒ 模块显示 `—`（见 bubbleBonusText/bubbleRechargeText）。
   bonusBalance: null,
   rechargeBalance: null,
@@ -14863,12 +14555,8 @@ var bubbleSeqIdx = 0 // 下一项下标(手动轮内推进)
 var bubbleRoundOn = false // 手动轮是否进行中(被消耗顶掉时保留, 结束后归零)
 var bubbleCfg = null // 服务端自定义配置 {v:1, items:[...], lib:[...], tapAdvance:bool}; null=未配置
 var bubbleLib = [] // 可选模块库(当前会话编辑用,随配置保存):[{id,name,module}]
-// v727「点按角色推进泡泡队列」（仅「自定义泡泡」菜单可设，存在泡泡配置里）：
-//   关闭（默认）= 点鲸鱼时，正在看第 2 项及以后 → 回到第 1 项（旧行为）
-//   开启       = 点鲸鱼 = 往后推进一项；已是最后一项 → 收起泡泡（与「点泡泡」一致），下次点按从第 1 项开始
 var bubbleTapAdvance = false
 
-// ===== v815：自定义泡泡框 —— 数据模型 / 归一化 / 渲染（P0：只读，外观必须与历史逐字符一致） =====
 // 背景：泡泡形状原先是**写死**在 bubbleBox.innerHTML 里的（大泡泡 path + 两个小泡泡 ellipse）。
 // 现在改成"框"驱动：一个框 = 三个槽位（big/small1/small2），每个槽位可换形状/图片/外观；
 // 每个"第 n 次点击"泡泡可指定框、并可**逐字段覆盖**单槽位外观（决策 7a）；没指定的走保底框。
@@ -15083,7 +14771,6 @@ function frameShapeAttrs(paint, mode) {
   if (paint.lineOn && paint.lineAlpha < 1) a += ' stroke-opacity="' + frameNumStr(paint.lineAlpha) + '"'
   return a
 }
-// v830（用户要求）：图片槽位的**命中形状** —— 与"预设/自定义代码"画同一个轮廓，但填成"看不见"：
 //   `fill-opacity` 取一个极小值（1/255 量级）⇒ 人眼看不见，但浏览器认为**有填充** ⇒ 轮廓内可点、
 //   轮廓外的透明角落穿透到页面。这样"图片框"的点击区域就与形状轮廓一致（而不是整张图矩形的四角）。
 //   ⚠️ 不要写成 `fill="transparent"` / `fill="none"`：前者在部分实现里会被当成"没有填充"⇒ 整块点不到，
@@ -15094,9 +14781,7 @@ function frameHitShapeMarkup(slot, paint, code, preset, base, cls, dx, dy, sc) {
     //    （fill-opacity="0" 在部分实现里会被当成"没有画" ⇒ 整块点不到，正是要避免的坑）
     var HITA = ' fill="#FFFFFF" fill-opacity="0.004" stroke="none"'
     var kind = cls || 'xj-bshape'
-    // v879（用户反馈"图片框上有区域点不到，像是还按旧形状判定"）：
     //   命中形状以前**一律**按 svgCode / svgPreset 生成 —— 而图片槽位这两个字段通常是空的，
-    //   于是退回 classic：大泡泡变成"鲸鱼轮廓"、小泡泡变成椭圆 ⇒ 图片上落在旧形状之外的区域**点不到**。
     //   现在：图片槽位的命中形状 = **覆盖这张图片矩形**的透明矩形（与 `<image>` 用同一套几何：
     //   frameImageGeom 的 x/y/width/height ⇒ 所见即所得，点哪儿都算）。图片本身是 pointer-events:none，
     //   这块矩形排在它后面（同层、更靠上），所以点击由它接管。
@@ -15112,7 +14797,6 @@ function frameHitShapeMarkup(slot, paint, code, preset, base, cls, dx, dy, sc) {
         var mh = / height="([^"]+)"/.exec(attrs)
         if (mx && my && mw && mh) {
           var rx0 = Number(mx[1]), ry0 = Number(my[1]), rw0 = Number(mw[1]), rh0 = Number(mh[1])
-          // v880（用户拍板）：命中区 = 图片**不透明部分的包围盒** —— 可见处全可点、透明边距**照旧穿透**。
           //   · 复用编辑器那套"按 imgId 量一次、缓存"的能力（frameEditOpaqueCache / frameEditOpaqueEnsure）；
           //   · 还没量到 ⇒ 先用整张图矩形顶着（保证"点得到"），并**后台量一次**，量到后原地重画一次
           //     把命中区收紧（不会反复重画：缓存与 pending 都有去重）；
@@ -15178,7 +14862,6 @@ function frameHitShapeMarkup(slot, paint, code, preset, base, cls, dx, dy, sc) {
       '" rx="' + frameNumStr(base.rx * (sc || 1)) + '" ry="' + frameNumStr(base.ry * (sc || 1)) + '"' + HITA + '/>'
   } catch (err) { return '' }
 }
-// v828（P4）：图片槽位的几何 —— 按"槽位自己的框"铺满（preserveAspectRatio meet ⇒ 不拉伸变形），
 //   偏移/缩放/透明度来自槽位；transparent 的 fill/stroke 让框级 paint 不干扰图片。
 function frameImageGeom(box, dx, dy, sc, slot) {
   try {
@@ -15201,7 +14884,6 @@ function frameImageGeom(box, dx, dy, sc, slot) {
   } catch (err) { return '' }
 }
 // 生成整段 <svg>：经典形状必须与历史写死值**逐字符一致**
-// ⚠️ 这个函数**绝不允许抛错**：它出问题就等于整个挂件挂不上（v815 首版真的这么消失过一次）。
 //    所以外面包一层 try/catch + 常量存在性检查，任何异常都退化成 FRAME_CLASSIC_MARKUP（= 历史外观）。
 function frameSvgMarkup(frame, override, opts) {
   try {
@@ -15218,17 +14900,14 @@ function frameSvgMarkup(frame, override, opts) {
     var body = ''
     // ---- 大泡泡 ----
     // ⚠️ classic 分支的拼接表达式**一个字都不许动**：P0 的"逐字符一致"是硬约束，加功能只能**新增分支**。
-    // v828（按用户最初的提示词）：**SVG 代码框常驻**，语义 = "留空则用上面选的预设，填了就按代码画"
     //   ⇒ 所以顺序是"先看代码、再看预设"（老数据里 `svgPreset:'custom'` + 有代码的框，
     //     以及"预设=经典 + 又填了代码"的框，都走同一条代码分支，行为可预期）。
     var bigPreset = String(big.svgPreset || 'classic')
     var bigCode = frameSvgClean(big.svgCode)
     var bigInner = ''
-    // v828（P4 图片模式）：槽位可以是图片 —— `<image>` 由**客户端自己拼**（宿主白名单仍不放行 image/href，
     //   用户写进 svgCode 的 `<image href=…>` 照样会被 frameSvgSanitize() 剥掉，负样本仍在探针里）。
     //   URL 只可能来自站内图库路由（`/xiaojiang/bubble-img.png?id=<encodeURIComponent(id)>`）⇒ 拼不出外链。
     if (big.kind === 'image' && big.imgId) {
-      // v830：图片 + **命中形状**（fill-opacity 极小 ⇒ 看不见，但"有填充"⇒ 轮廓内可点）
       bigInner = '<image class="xj-bshape"' + frameImageGeom(FRAME_BOX, 0, 0, 1, big) + '/>' + frameHitShapeMarkup(big, bigP, bigCode, bigPreset)
     } else if (bigCode) {
       
@@ -15246,7 +14925,6 @@ function frameSvgMarkup(frame, override, opts) {
     // 位移/缩放（默认值 ⇒ 空串 ⇒ classic 输出逐字符不变）
     var bigTr = frameBigTransform(big)
     body += bigTr ? ('<g transform="' + bigTr + '">' + bigInner + '</g>') : bigInner
-    // ---- 两个小泡泡（v828：也支持预设与自定义代码）----
     // 坐标语义（已与用户确认）：
     //   · **预设**（圆角矩形/锯齿）⇒ 把 FRAME_BOX 坐标系里的那条路径**等比映射进这个小泡泡的框**
     //     （否则一个 746x464 的矩形塞进 75x52 的小泡泡会变成巨型矩形）；
@@ -15259,10 +14937,8 @@ function frameSvgMarkup(frame, override, opts) {
       var dx = Number(slot.dx) || 0
       var dy = Number(slot.dy) || 0
       var code = frameSvgClean(slot.svgCode)
-      // 图片模式（v828）：小泡泡各放各的图 —— 按它自己的小框铺满 + 位移/缩放/透明度
       if (slot.kind === 'image' && slot.imgId) {
         var bx = { x: base.cx - base.rx, y: base.cy - base.ry, w: base.rx * 2, h: base.ry * 2 }
-        // v830：图片 + 命中形状（与"预设/代码"同形，只是不可见）
         return '<image class="' + cls + '"' + frameImageGeom(bx, dx, dy, sc, slot) + '/>' +
           frameHitShapeMarkup(slot, paint, frameSvgClean(slot.svgCode), String(slot.svgPreset || 'classic'), base, cls, dx, dy, sc)
       }
@@ -15296,7 +14972,6 @@ function frameSvgMarkup(frame, override, opts) {
     return FRAME_CLASSIC_MARKUP
   }
 }
-// v834（用户要求）：缩略图**把三个泡泡都画出来**（v821 时只画大泡泡）；viewBox 收到"所有内容"的范围，
 //   这样大泡泡 + 两个小泡泡都在画面里、又不浪费四周空白（小泡泡在 y≈535–699，所以下边要收到 700）。
 function frameThumbMarkup(frame, override) {
   try {
@@ -15336,7 +15011,6 @@ function applyBubbleFrame(frame, override) {
     return true
   } catch (err) { return false }
 }
-// ===== v825（P3）：安全区（safe）真正生效 =====
 
 //
 // ⚠️ 为什么**内置经典框不走这条路**（这是 P3 最重要的一条取舍）：
@@ -15364,7 +15038,6 @@ function frameTextStyleOf(frame) {
     if (frame.builtin === true || frame.id === BUILTIN_FRAME_ID) return null
     var s = frameNormSafe(frame.safe)
     if (!(s.w > 0) || !(s.h > 0)) return null
-    // v847（用户最新要求，**覆盖 v845 的"从顶部开始"**）：安全框内的文字**水平竖直都居中**。
     //   top 取安全区中心（配 CSS 的 translate(-50%,-50%) 就是正中心）；宽度仍取安全区宽度（硬约束、超了折行）；
     //   height 继续给出（老配置/其它消费者可能读它），渲染层被 CSS 的 height:auto 盖掉 ⇒ 行数变多时上下对称长出来。
     return {
@@ -15400,11 +15073,9 @@ function applyBubbleTextFrame(frame) {
     textBox.style.top = st.top
     textBox.style.width = st.width
     textBox.style.height = st.height
-    // v838：挂了安全区 ⇒ 允许换行（收窄安全区时文字跟着折行）
     try { textBox.classList.add('xj-textsafe') } catch (err) {}
   } catch (err) {}
 }
-// ===== v821（P1）：展示时按"这一项用的框"重画形状 =====
 // 为什么要缓存签名：连续几项都用同一个框时（绝大多数情况）不必反复重建 innerHTML。
 var frameAppliedSig = null
 function frameSigOf(frame, override) {
@@ -15418,7 +15089,6 @@ function applyBubbleFrameFor(x) {
     if (sig === frameAppliedSig && bubbleBox && bubbleBox.querySelector('svg')) return true
     if (applyBubbleFrame(frame, override)) {
       frameAppliedSig = sig
-      // v823（P2）：记住"当前真实泡泡用的是哪个框"（**只存 id**，框库对象会被 framesNorm 整体换新）——
       //   编辑器保存后据此原地重画一次，用户不必等下一轮点按才看到新形状。
       frameAppliedId = (frame && frame.id) ? String(frame.id) : ''
       frameAppliedOverride = override
@@ -15431,7 +15101,6 @@ function applyBubbleFrameFor(x) {
 function applyDefaultFrame() { return applyBubbleFrameFor(null) }
 // 框被编辑/删除后调用：强制下一次重画
 function frameInvalidateApplied() { frameAppliedSig = null }
-// v823（P2）：「当前真实泡泡用的是哪个框」——只存 id 与覆盖（框库对象会被 framesNorm 换新）
 var frameAppliedId = ''
 var frameAppliedOverride = null
 // 框库被改过之后原地重画当前泡泡（泡泡正显示时才做；否则等下一次展示自然生效）
@@ -15439,16 +15108,13 @@ function frameReapplyCurrent() {
   try {
     if (!bubbleShown) return
     applyBubbleFrameFor({ frameId: frameAppliedId, frameOverride: frameAppliedOverride })
-    // v846：框变了（尤其内容限制范围的宽度变了）⇒ 顺便把内容行重建一次，
     //   让"折行/宽度"按新的安全区重新算一遍（以前只有下次弹泡泡才会重排）。
     if (bubbleLiveMods && textBox) bubbleRowsTo(textBox, bubbleLiveMods)
   } catch (err) {}
 }
 
-// ===== v823（P2）：泡泡框编辑器（新建 / 编辑 / 另存为）—— 见 PLAN §12 的 P2 开工清单 =====
 // 这一层的三条设计约束（都是从 P0/P1 的事故里换来的）：
 //   ① **只动自己的预览舞台**：真实泡泡的形状只在"保存后"由 applyBubbleFrame() 重画一次；
-//      本窗口运行期绝不碰真实 bubbleBox 的兄弟节点（v822：整段重写会把内容与动图删掉）；
 //   ② **一切写操作落在草稿副本 frameEditDraft 上** ⇒「取消」天然丢弃，「重置」= 回到打开时快照，
 //      真实框库只在点保存/另存为/存为新样式时才被替换（与现有窗口"取消绝不落盘"的语义一致）；
 //   ③ **保存一律走 framesNorm()**（PLAN §12 第 7 条）——不绕过归一化写原始数据，内置框因此永远改不动。
@@ -15459,7 +15125,7 @@ var frameEditTitleEl = null
 var frameEditNameInp = null
 var frameEditStageBox = null
 var frameEditStageEl = null
-var frameEditSafeRow = null // v828：内容限制范围那一行（在预览下面）
+var frameEditSafeRow = null
 
 var frameEditShapeBox = null
 var frameEditSlotsEl = null
@@ -15526,7 +15192,6 @@ function frameEditSelectionDraw() {
       var sl = frameEditSlotOf(kind)
       if (!sl) continue
       if (kind !== 'big' && sl.on === false) continue // 已删除的小泡泡不画选中框
-      // v842（用户要求）：虚线框围住的是**内容包围盒**（图片 = 不透明部分；SVG = 真实几何），
       //   不再是"槽位的名义框" —— 图片四角是透明的时，虚线框会贴着图案本身。
       var box = frameEditSlotContentBox(kind) || frameSlotBox(frameEditDraft, kind)
       var pad = 8
@@ -15556,7 +15221,6 @@ function frameEditPreviewRefresh() {
       var rootEl = document.querySelector ? document.querySelector('.xj-root') : null
       if (rootEl && rootEl.getBoundingClientRect) realW = Math.round(rootEl.getBoundingClientRect().width || 0)
     } catch (err) {}
-    // v837（用户要求）：外面那圈**虚线框的宽度**要贴着"真实可显示的泡泡宽度"，不再是整列宽 ——
     //   先把上一次设过的宽度清掉再量，否则会自我反馈。
     try { frameEditStageBox.style.width = '' } catch (err) {}
     var colW = Math.max(180, Math.round(frameEditStageBox.clientWidth || 380))
@@ -15592,8 +15256,8 @@ function frameEditPreviewRefresh() {
     tb.style.opacity = '1'
     tb.style.transition = 'none'
     tb.style.color = frameEditDraft.textColor ? String(frameEditDraft.textColor) : ''
-    frameEditTextApply(tb) // v825（P3）：按安全区摆文字（内置框那条规则在 frameTextStyleOf 里保持 legacy）
-    frameEditTextBox = tb // v831：内容限制范围一动，就靠它就地重摆文字
+    frameEditTextApply(tb)
+    frameEditTextBox = tb
     stage.appendChild(tb)
     stage.addEventListener('pointerdown', frameEditStageDown)
     frameEditStageBox.appendChild(stage)
@@ -15609,13 +15273,12 @@ function frameEditPreviewRefresh() {
     frameEditSafeDraw()
   } catch (err) {}
 }
-// ── v825（P3）：安全区叠加层（半透明矩形 + 8 把手）──
 // 交互约定：**拖边框 = 移动安全区**（8 个把手 = 缩放），**拖形状 = 拖泡泡**（不冲突：
 //   边框用一条透明的粗描边做命中区，内部仍然留给形状拖动）。
 // ⚠️ 坑 80 的规矩：这种"祖先 pointer-events:none + 子元素 auto"的混用必须带**状态门**——
 //   这里的门是 `frameEditSafeOn`（关闭时**整层不渲染**）+ 命中处理里再判一次。
 var frameEditSafeOn = true
-var frameEditTextBox = null // v831：预览里的文字层（内容限制范围变化时只刷它）
+var frameEditTextBox = null
 var frameEditSafeDrag = null // { mode, x0, y0, x, y, w, h, u }
 function frameEditSafeDraw() {
   try {
@@ -15637,8 +15300,7 @@ function frameEditSafeDraw() {
     vis.setAttribute('stroke', '#3a56a8')
     vis.setAttribute('stroke-width', '3')
     vis.setAttribute('stroke-dasharray', '16 8')
-    // v829：内容限制范围优先拖动时，视觉矩形自己接指针（否则它的内部点不到）
-    vis.setAttribute('pointer-events', 'auto') // v830：它的**内部**始终可拖（与形状各占各的区域，互不抢）
+    vis.setAttribute('pointer-events', 'auto')
     g.appendChild(vis)
     // 命中区：**只有边框**可拖（透明的粗描边），内部留给形状
     var hit = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
@@ -15712,12 +15374,10 @@ function frameEditSetSafe(rect) {
     frameEditMarkDirty()
     frameEditSafeDraw()
     frameEditSafeFieldsRefresh()
-    // v831（用户反馈"内容限制范围内的内容不跟着走，要动一下泡泡框才刷新"）：
     //   内容限制范围只影响**文字层**，所以这里就地重摆文字（不重建整个预览 —— 拖拽时每帧重建会顿）
     frameEditTextRefresh()
   } catch (err) {}
 }
-// v831：只刷文字层（内容限制范围一变就调用；重建整个预览太重，拖动时会顿）
 function frameEditTextRefresh() {
   try {
     if (!frameEditTextBox || !frameEditDraft) return
@@ -15731,7 +15391,6 @@ function frameEditSafeHandleAt(target) {
     var h = target.closest('.xj-fesafeh')
     if (h) return String(h.getAttribute('data-h') || '')
     if (target.closest('.xj-fesafehit')) return 'move'
-    // v830（用户要求）：不再需要开关 —— 它里面就是它（形状在它外面的那圈、以及其它槽位上照旧可拖）
     if (target.closest('.xj-fesaferect')) return 'move'
   } catch (err) {}
   return ''
@@ -15803,7 +15462,6 @@ function frameEditSafeKey(e, field) {
     frameEditSetSafe(s)
   } catch (err) {}
 }
-// ── v825（P3）：自动估算（PLAN §4）──
 // ① 把大泡泡的几何做成 Path2D（classic/roundrect/zigzag 有解析式；custom 只认代码里的 d="…"）
 // ② 96x66 栅格上填/描（描边宽度按真实值）→ ③ 两遍 chamfer 距离变换 → ④ "距边缘 ≥ 阈值"的像素上
 // ⑤ 直方图 + 栈求**最大内接矩形**（O(W*H)）→ ⑥ 收缩 3% 作余量 → ⑦ 失败一律回落并给原因。
@@ -15933,8 +15591,6 @@ function frameSafeEstimateFromCanvas(frame) {
     return { safe: frameNormSafe(out), why: '' }
   } catch (err) { return { safe: null, why: '测量失败' } }
 }
-// v829：图片槽位没有可测路径 ⇒ 直接把**图片自己的框**当作内容限制范围（自动导入后调用一次就够用）
-// v842：任意槽位"图片实际画出来的矩形"（与渲染器 frameImageGeom 的数学一致）
 function frameEditImageRectOf(kind) {
   try {
     var sl = frameEditSlotOf(kind)
@@ -15952,7 +15608,6 @@ function frameEditImageRectOf(kind) {
     return { x: x, y: y, w: w, h: h }
   } catch (err) { return null }
 }
-// v842：槽位的**内容包围盒**（画布坐标，含缩放/位移）
 //   · 图片 ⇒ 图片矩形里"不透明部分"那一块（按 xMidYMid meet 映射；没量过就先按整张图算）
 //   · SVG（预设/自定义代码）⇒ 真实渲染元素的 getBBox()，再套上"以框中心缩放 + 位移"
 function frameEditSlotContentBox(kind) {
@@ -15976,7 +15631,6 @@ function frameEditSlotContentBox(kind) {
       var oy = r.y + (r.h - dh) / 2
       return { x: ox + dw * ob.fx, y: oy + dh * ob.fy, w: dw * ob.fw, h: dh * ob.fh }
     }
-    // v878：形状类（SVG）一律用**画布坐标下的真实包围盒** —— 它已经包含 scale 与 dx/dy，
     //   所以这里**不再**乘 scale、也**不再**加位移（旧实现在椭圆模式下重复施加 ⇒ 框比泡泡走得远）。
     var onCanvas = frameEditShapeBoxOnCanvas(kind)
     if (onCanvas && onCanvas.w > 0 && onCanvas.h > 0) return onCanvas
@@ -15996,10 +15650,8 @@ function frameEditSlotContentBox(kind) {
     return { x: C.x - nw.w * s / 2 + dx, y: C.y - nw.h * s / 2 + dy, w: nw.w * s, h: nw.h * s }
   } catch (err) { return null }
 }
-// v842：以**内容包围盒的中心**为基准缩放 —— 缩放前后把这个中心钉住（只补 dx/dy）。
 //   做法：把 dx/dy 临时清零，分别量出"旧 scale / 新 scale"下的内容中心，差值就是补偿量。
 // which: 'scale'（通用缩放，0.2–4）| 'imgScale'（图片自己的缩放，0.1–6）
-//   v843：**图片模式里显示的是 imgScale 那一个滑块** —— 它以前完全没走这个补偿，所以"缩放中心还是不对"。
 function frameEditScaleAboutContent(kind, newValue, which) {
   try {
     var sl = frameEditSlotOf(kind)
@@ -16043,11 +15695,9 @@ function frameEditBigImageSafe() {
     return frameNormSafe({ x: cx - w / 2 + w * 0.015, y: cy - h / 2 + h * 0.015, w: w * 0.97, h: h * 0.97 })
   } catch (err) { return null }
 }
-// v838（用户要求）：量出图片里**不透明部分**的包围盒（比例 0–1），用来收紧内容限制范围。
 //   同源图片 ⇒ canvas 不会被污染，可以直接读像素。量不到（CORS/解码失败/全透明）回调 null。
 var frameEditOpaqueCache = {} // imgId -> { fx, fy, fw, fh, ar }（图片"不透明部分"的比例包围盒）
 var frameEditOpaquePending = {} // imgId -> true：正在量（防重复量）
-// v850（用户反馈）：这个缓存只在**内存**里，刷新页面就没了 ⇒ 再打开编辑器时"内容包围盒"退回整张图大小。
 //   现在加上"按需补量"：谁要用到而缓存里没有，就自动量一次（量完回调），并保证同一个图不会并发量多次。
 function frameEditOpaqueEnsure(imgId, cb) {
   try {
@@ -16105,7 +15755,6 @@ function frameEditImageOpaqueRaw(id, cb) {
           fw: (maxX - minX + 1) / cw, fh: (maxY - minY + 1) / ch,
           ar: iw / ih,
         }
-        // v842：缓存起来 —— 「虚线框 = 内容包围盒」和「以内容中心为基准缩放」都要**同步**拿到它
         try { frameEditOpaqueCache[String(id)] = res } catch (err) {}
         if (cb) cb(res)
       } catch (err) { if (cb) cb(null) }
@@ -16114,7 +15763,6 @@ function frameEditImageOpaqueRaw(id, cb) {
     im.src = '/xiaojiang/bubble-img.png?id=' + encodeURIComponent(id)
   } catch (err) { if (cb) cb(null) }
 }
-// v850：内容包围盒在缺缓存时**自动补量**，量完刷新一下虚线框/叠加层（不动几何、不打断拖动）
 function frameEditOpaqueWarmup(kinds) {
   try {
     if (!frameEditDraft) return
@@ -16131,7 +15779,6 @@ function frameEditOpaqueWarmup(kinds) {
     }
   } catch (err) {}
 }
-// v841（用户要求，重写"导入后的识别"）：
 //   ① 量出**内容**的包围盒 —— 图片按 alpha（不透明部分），SVG 代码按几何（getBBox）；
 //   ② 把它的**中心**挪到"原本（默认）大泡泡的中心"（FRAME_BOX 的中心）上；
 //   ③ 安全区**不再自动识别**什么形状，改成：以同一个中心为中心，大小取**原本大泡泡的安全区大小**。
@@ -16142,7 +15789,6 @@ function frameEditBigCenter() {
 // 图片：算出"真正画出来的矩形"里、不透明部分的中心（画布坐标）
 function frameEditImageContentCenter(slot, cb) {
   try {
-    // v848：这里以前复用了 frameEditBigImageSafe() —— 它给的是**安全区**（四边内缩 1.5%），
     //   而且过了 frameNormSafe()（会被**钳进画布**）。图片允许拖到画布外之后，这个被钳过的矩形
     //   会让"内容中心"的系统性偏差每次都不一样 ⇒ 每点一次「自动估算」图片就朝一个方向挪一点、直到跑没影。
     //   现在换成纯几何的 frameEditImageRectOf()（与渲染器 frameImageGeom 同一套数学，不内缩、不钳制）。
@@ -16181,7 +15827,6 @@ function frameEditSvgContentBox(kind) {
     return { x: b.x, y: b.y, w: b.width, h: b.height }
   } catch (err) { return null }
 }
-// v878（用户报"拖动小气泡时虚线框比小泡泡走得远"）：虚线框必须画在**画布坐标下的真实包围盒**上。
 //   三种模式在 getBBox() 上的语义并不一致：
 //     · classic 椭圆：cx/cy/rx/ry 已经把 scale 与 dx/dy **烘焙进属性**了 ⇒ getBBox() 就是画布坐标；
 //     · 自定义代码 / 预设：形状在 <g>/<path> 的 transform 里 ⇒ getBBox() **不含**自身 transform。
@@ -16241,7 +15886,6 @@ function frameEditAfterImport(kind) {
     if (!sl) return
     var finish = function (c) {
       try {
-        // ② 中心对齐（兼容旧调用：传了 c 才按差值对齐；v848 起图片/SVG 分支都是直接写绝对值）
         if (c) frameEditCenterSlot(kind, c.x, c.y)
         // ③ 安全区：中心 = 默认大泡泡的中心、大小 = 原本大泡泡的安全区大小
         var leg = frameLegacySafe()
@@ -16259,7 +15903,6 @@ function frameEditAfterImport(kind) {
       } catch (err) {}
     }
     if (sl.kind === 'image') {
-      // v848：先把 dx/dy 清零再量，然后**绝对赋值**（不是"在当前基础上再加一个差值"）——
       //   这样结果与"当前在哪"完全无关 ⇒ 幂等：连点多少次都停在同一处，也绝不会累积漂移。
       var keepDx = Number(sl.dx) || 0
       var keepDy = Number(sl.dy) || 0
@@ -16302,7 +15945,6 @@ function frameEditAutoSafe(silent) {
     if (imgSafe) {
       frameEditSetSafe(imgSafe) // 先给"整张图的框"当即时反馈
       if (!silent) { try { xjToast('已按图片范围自动估算内容限制范围', 'ok', 2000) } catch (err) {} }
-      // v838（用户要求）：再按**不透明部分**收紧一次（异步量像素）。
       //   量不到 ⇒ 用**默认的文字安全框**（用户要求"把默认的文字安全框大小作为默认"）。
       frameEditImageOpaque(function (box) {
         try {
@@ -16457,7 +16099,6 @@ function frameEditApplyGeometry(kinds, mutate) {
   } catch (err) {}
 }
 function frameEditSetScale(v) {
-  // v842（用户要求）：缩放以**内容包围盒的中心**为基准（图片/自绘 SVG 都不会因为缩放而漂走）
   var n = frameClampNum(v, 0.2, 4)
   var kinds = frameEditTargets()
   for (var i = 0; i < kinds.length; i++) frameEditScaleAboutContent(kinds[i], n)
@@ -16512,7 +16153,6 @@ function frameEditSetPaint(key, val) {
     frameEditPreviewRefresh()
   } catch (err) {}
 }
-// v829（用户要求）：点预设 ⇒ **把该预设当前的代码写进下面的 SVG 代码框**（代码框始终反映"现在画的是什么"）。
 //   小泡泡会自动带上"映射进它自己小框"的那层 transform，所以代码框里看到的就是它真实的形状。
 function framePresetCodeFor(kind, preset) {
   try {
@@ -16548,11 +16188,10 @@ function frameEditSetPreset(preset) {
     frameEditMarkDirty()
     frameEditAttrsBuild() // 代码框要跟着显示新预设的代码
     frameEditPreviewRefresh()
-    frameEditAfterImport('big') // v841：换预设 ⇒ 中心对齐 + 安全区回默认大小
+    frameEditAfterImport('big')
     frameEditSafeFieldsRefresh()
   } catch (err) {}
 }
-// v828（P4）：切换这个槽位的模式（svg / image）—— 对"所选槽位"统一生效
 function frameEditSetKind(kind) {
   try {
     var k = (kind === 'image') ? 'image' : 'svg'
@@ -16565,7 +16204,6 @@ function frameEditSetKind(kind) {
     frameEditPreviewRefresh()
   } catch (err) {}
 }
-// v828（P4）图片模式的属性行：选图（内置图库 / 上传 / 裁剪）+ 缩放 + 透明度
 //   图片一律走站内图库（`imgId` → `/xiaojiang/bubble-img.png?id=…`），宿主白名单不需要放行 image/href；
 //   裁剪弹窗复用角色导入那一套（`openCropModal` 第三个参数把导出目标改成泡泡图库，角色那条路一个字没动）。
 function frameEditImageRows(commonOf, host) {
@@ -16607,7 +16245,7 @@ function frameEditImageRows(commonOf, host) {
     sel.addEventListener('change', function () {
       setAll('imgId', sel.value)
       frameEditImageThumbSync()
-      frameEditAfterImport('big') // v841：选图 ⇒ 按不透明部分对齐中心 + 安全区回默认大小
+      frameEditAfterImport('big')
       frameEditSafeFieldsRefresh()
     })
     picRow.appendChild(sel)
@@ -16641,7 +16279,7 @@ function frameEditImageRows(commonOf, host) {
               openCropModal(String(frc.result || ''), f.name, 'bubble-img', function (newId) {
                 if (newId) setAll('imgId', newId)
                 curId = newId || curId
-                frameEditAfterImport('big') // v841：裁剪完 ⇒ 同上
+                frameEditAfterImport('big')
                 frameEditAttrsBuild()
               })
             }
@@ -16658,17 +16296,15 @@ function frameEditImageRows(commonOf, host) {
           if (!newId && bubbleImgList.length) newId = bubbleImgList[bubbleImgList.length - 1].id
           if (newId) setAll('imgId', newId)
           curId = newId
-          frameEditAfterImport('big') // v841：上传完 ⇒ 同上
+          frameEditAfterImport('big')
           frameEditAttrsBuild()
         })
       } catch (err) {}
     })
     picRow.appendChild(upBtn)
     picRow.appendChild(upInput)
-    // v853（用户要求）：**删掉编辑泡泡框里的「裁剪…」按钮** —— 图片导入只保留"选图 / 上传新图"。
     //   ⚠️ 角色导入那条裁剪流程**一个字都没动**（`openCropModal(dataUrl, fileName)` 的老调用、裁剪窗口、
     //      以及 `confirmCrop()` 里的角色分支全部保留）；这里只是不再给它第二个入口。
-    // ② 缩放 + 透明度（v829：去掉原来那一行"预览"缩略图 —— 上面的大预览已经能看到图了，功能冗余）
     frameEditImageThumbSync = function () {} // 保留这个名字，调用点不用改
     var scComN = Number(commonOf('imgScale').val)
     if (!isFinite(scComN) || scComN <= 0) scComN = 1
@@ -16687,7 +16323,6 @@ function frameEditImageRows(commonOf, host) {
     scR.addEventListener('input', function () {
       scT.textContent = frameR2(Number(scR.value)) + '×'
       var val = frameClampNum(Number(scR.value), 0.1, 6)
-      // v843：以**内容包围盒的中心**为基准缩放（先补 dx/dy，再写 imgScale）
       var ks = frameEditTargets()
       for (var qi = 0; qi < ks.length; qi++) frameEditScaleAboutContent(ks[qi], val, 'imgScale')
       setAll('imgScale', val)
@@ -16807,14 +16442,13 @@ function frameEditNoteIn(host, text) {
 function frameEditNote(text) { return frameEditNoteIn(frameEditAttrsEl, text) }
 
 //   折叠状态记在 frameEditFoldOpen 里（重建属性区时保持用户展开的那几节，不会一改参数就全收回去）。
-var frameEditFoldOpen = { shape: true, look: false } // v837：大小/其它并入「外观」⇒ 只剩两节
+var frameEditFoldOpen = { shape: true, look: false }
 function frameEditFold(key, label, summaryText) {
   var e = xjFoldEntry(frameEditAttrsEl, label, {
-    first: false, // v855：由「内容显示范围与位移」当第一节（它自带 first:true），其余不再给"首节"大上边距
+    first: false,
     summary: summaryText || '',
     onRowClick: function (willOpen) { frameEditFoldOpen[key] = !!willOpen },
   })
-  // v855：折叠体统一不要那 10px 缩进（各节左边缘对齐，内容也多出 10px 可用宽度）
   try { e.body.style.paddingLeft = '0' } catch (err) {}
   if (frameEditFoldOpen[key]) { try { collapseSet(e.body, true, true) } catch (err) {} }
   return e.body
@@ -16865,10 +16499,8 @@ function frameEditAlpha(row, key, label) {
   row.appendChild(pct)
   return r
 }
-// v826：`frameEditCapJoinRow()`（线帽/线接两个下拉）**已按用户要求删除**。
 //   模型字段与渲染照旧（paint.cap / paint.join 仍在 framePaintDefaults() 与 frameShapeAttrs() 里消费），
 //   只是不再提供修改入口 —— 老配置的值不会被改写。
-// v857（用户要求）：切「SVG代码 / 图片导入」、以及「外观」这一节新建出来时，整列加过渡
 //   （重建后重放一次"淡入 + 轻微下移"，避免切换时硬生生跳变）
 function frameEditAttrsFade() {
   try {
@@ -16895,18 +16527,13 @@ function frameEditAttrsBuild() {
       }
       return { same: same, val: val }
     }
-    // 模式（v828：图片模式这轮就做，见下面的 image 分支）
-    // v835：整节套进折叠（标题旁带摘要，一眼看出当前是 SVG 还是图片、用的哪个预设）
     var presetNameOf = { classic: '经典椭圆', roundrect: '圆角矩形', zigzag: '方形锯齿', custom: '自定义代码' }
-    var lookBody = null // v837：「外观」这一节的折叠体（大小 / 小泡泡开关 / 文字默认色都并进来）
+    var lookBody = null
     var com0 = commonOf('svgPreset')
     var shapeSummary = (curMode === 'image') ? '图片'
       : (presetNameOf[(com0.same ? (com0.val || 'classic') : 'classic')] || '')
     if (curMode === 'mix') shapeSummary = '混合模式'
-    // v852（用户要求）：模式（① SVG 代码 / ② 图片导入）放在「形状与内容」**上方** ——
     //   常驻可见（不随折叠藏起来），因为它决定下面那一节里出现哪些设置。
-    // v853：这一行去掉「模式」两个字，文案改成 SVG代码 / 图片导入。
-    // v856（用户要求）：换个样式 —— 做成"分段控件"，两枚**等宽**拼起来，**总宽度与下面各行一致**（铺满属性区）。
     var modeRow = document.createElement('div')
     modeRow.className = 'xj-ferow'
     modeRow.style.cssText = 'display:flex;width:100%;box-sizing:border-box;gap:0;margin:0 0 6px;' +
@@ -16920,10 +16547,8 @@ function frameEditAttrsBuild() {
       var mk = msl.kind === 'image' ? 'image' : 'svg'
       if (!modeSeen) { modeSeen = mk; curMode = mk } else if (modeSeen !== mk) curMode = 'mix'
     }
-    // v854（用户要求）：「内容显示范围与位移」放在芯片的**下一行**
     frameEditSafeSection()
     var shapeBody = frameEditFold('shape', '形状与内容', shapeSummary)
-    // v852（用户要求）：**图片模式没有「外观」这一节**（底色/描边/虚线本来就不适用）
     //   ⇒ 原来挂在「外观」里的 文字默认色 / 删除小泡泡 也并进「形状与内容」。
     if (curMode === 'image') lookBody = shapeBody
     var svgChip = document.createElement('button')
@@ -16954,7 +16579,6 @@ function frameEditAttrsBuild() {
     })
     modeRow.appendChild(imgChip)
     if (curMode === 'mix') frameEditNote('所选槽位的模式不一致；点上面任一模式会把它们统一。')
-    // ── ① SVG 模式：预设（三个）+ **常驻**的 SVG 代码框（v828 按用户最初的提示词）──
     //    语义：**留空 = 用上面选的预设；填了 = 按代码画**；代码按 1026x700 画布坐标。
     //    （小泡泡的"预设"会自动适配它自己的小框；代码则与大泡泡同一套坐标 —— 已与用户确认）
     if (curMode !== 'image') {
@@ -16993,14 +16617,13 @@ function frameEditAttrsBuild() {
       code.addEventListener('input', function () { codeApply(false) })
       code.addEventListener('change', function () {
         codeApply(true)
-        frameEditAfterImport(frameEditSel === 'small1' ? 'small1' : (frameEditSel === 'small2' ? 'small2' : 'big')) // v841：改代码 ⇒ 几何对齐 + 安全区回默认
+        frameEditAfterImport(frameEditSel === 'small1' ? 'small1' : (frameEditSel === 'small2' ? 'small2' : 'big'))
         frameEditSafeFieldsRefresh()
       })
       codeRow.appendChild(code)
     } else {
-      frameEditImageRows(commonOf, shapeBody) // ── ② 图片模式（v835：挂进「形状与内容」这一节）──
+      frameEditImageRows(commonOf, shapeBody)
     }
-    // 底色 / 描边 / 虚线（v828：**只在 SVG 模式**出现 —— 图片模式的属性按用户最初的提示词
     //   只有"缩放 / 透明度 / 文字默认颜色"，不给"改了没效果"的控件）
     if (curMode !== 'image') {
     lookBody = frameEditFold('look', '外观', (function () {
@@ -17040,15 +16663,13 @@ function frameEditAttrsBuild() {
     })
     dashRow.appendChild(dashInp)
     if (hasBig) {
-      // v826（用户要求）：**删去「线帽/线接」设置项** —— 只保留"虚线"。
       //   模型里的 cap/join 字段与 frameNormPaint() 的默认值**不动**（老配置里的值原样保留、
       //   归一化也不会改写它们；渲染时照旧读 paint.cap/join），只是不再给用户改的入口。
     }
-    } // ← v828：SVG 模式专属属性行结束
-    // v829：位移已移到"内容限制范围"下面那一行（默认收起）；
+    }
     //   这里的缩放只在 **SVG 模式**出现 —— 图片模式自己那行"缩放"就是它，避免同一件事做两份
     if (curMode !== 'image') {
-    var sizeBody = lookBody // v837：整体缩放并入「外观」
+    var sizeBody = lookBody
     var scRow = frameEditRowIn(sizeBody, '缩放')
     var scRange = document.createElement('input')
     scRange.type = 'range'
@@ -17081,7 +16702,7 @@ function frameEditAttrsBuild() {
     scRow.appendChild(scRange)
     scRow.appendChild(scNum)
     scRow.appendChild(plus)
-    } // ← v829：缩放在图片模式由"图片"那一节的滑块承担
+    }
     // 小泡泡删除 / 恢复
     if (frameEditSel === 'small1' || frameEditSel === 'small2') {
       var slx = frameEditSlotOf(frameEditSel)
@@ -17114,16 +16735,13 @@ function frameEditAttrsBuild() {
       txDef.addEventListener('click', function (e) { try { e.stopPropagation() } catch (err) {}; frameEditSetTextColor(''); frameEditAttrsBuild() })
       txRow.appendChild(txDef)
     }
-    // ── v828：安全区**不再放在右侧属性区**（用户最初的提示词：它是"真实预览下面一行"，
     //    见 frameEditSafeSection() 与 openFrameEditor() 里的调用）──
     // 名称/位移/缩放的输入框句柄交给 frameEditFieldsRefresh 同步（拖动时实时更新）
     frameEditFields = { scRange: scRange, scNum: scNum }
     frameEditFieldsRefresh()
-    // v857（用户要求）：切「SVG代码 / 图片导入」时、以及「外观」这一节新建出来时，整列淡入过渡
     frameEditAttrsFade()
   } catch (err) {}
 }
-// 内容限制范围 + 位移（v830：**一个收起块**）
 //   · 摘要行：「内容限制范围与位移」+ 右侧箭头；**收起时两行都藏起来**（用户要求“简洁”）
 //   · 展开后：一行矩形数值（x/y/宽/高 + 「自动估算」+ 显示叠加层）+ 一行位移（x/y）
 //   · 预览里：拖它的**内部**=移动它（无需模式开关）、拖 8 个把手=缩放；
@@ -17152,11 +16770,10 @@ function frameEditSafeSection() {
     var safeNow = frameNormSafe(frameEditDraft.safe)
     var e = xjFoldEntry(frameEditSafeRow, '内容显示范围与位移', {
       first: true,
-      summary: '', // v854（用户要求）：右端不再显示数值
+      summary: '',
       onRowClick: function (willOpen) { frameEditSafeOpen = !!willOpen },
       titleTail: '（内容显示范围 = 文字只会落在这个矩形里；位移 = 这个槽位的 x/y 微调）',
     })
-    // v852（用户要求）：把「自动估算」放到这一栏的**右侧**（不展开也能点）
     try {
       var autoBtnTop = document.createElement('button')
       autoBtnTop.type = 'button'
@@ -17166,7 +16783,7 @@ function frameEditSafeSection() {
       autoBtnTop.addEventListener('click', function (ev) {
         try { ev.stopPropagation() } catch (err) {} // 别把这一行展开/收起
         frameEditAfterImport('big')
-        frameEditSafeFieldsRefresh() // v854：不重建整栏（重建会把它挪到属性区末尾），只刷数值
+        frameEditSafeFieldsRefresh()
       })
       try { e.row.insertBefore(autoBtnTop, e.summary) } catch (err) { e.row.appendChild(autoBtnTop) }
     } catch (err) {}
@@ -17186,9 +16803,7 @@ function frameEditSafeSection() {
     var safeDot = xjAskDot(safeHelpText)
     try { safeDot.addEventListener('click', function (ev) { try { ev.stopPropagation() } catch (e2) {} }) } catch (err) {}
     e.row.appendChild(safeDot)
-    // v838（用户报"改过之后点它不展开内容了"）：折叠体里的控件**照旧全部创建**（只是被 collapseSet 藏起来）
     
-    // ② 矩形数值那一行（v853：左侧补上「内容显示范围：」）
     var rowA = document.createElement('div')
     rowA.className = 'xj-ferow'
     rowA.style.width = '100%'
@@ -17210,7 +16825,6 @@ function frameEditSafeSection() {
         inp.type = 'number'
         inp.className = 'xj-fenum'
         inp.step = '1'
-        // v853（用户要求）：这一行要**占满菜单宽度** ⇒ 四个数值框可伸缩（原来固定 56px，右侧一大片空着）
         inp.style.flex = '1 1 52px'
         inp.style.width = 'auto'
         inp.style.minWidth = '48px'
@@ -17225,7 +16839,6 @@ function frameEditSafeSection() {
         fields[key] = inp
       })(defs[i][0], defs[i][1])
     }
-    // v831（用户要求）：**去掉"显示叠加层"开关** —— 那一层始终显示
     e.body.appendChild(rowA)
     // ③ 位移那一行
     var rowB = document.createElement('div')
@@ -17382,10 +16995,9 @@ function frameEditBtnsBuild() {
       if (frameEditNameInp) frameEditNameInp.value = String(frameEditDraft.name || '')
       frameEditTitleBuild()
       frameEditSlotsRefresh()
-      frameEditAttrsBuild() // v854：同上（重置也走属性区那一遍）
+      frameEditAttrsBuild()
       frameEditPreviewRefresh()
     })
-    // v848（用户要求）：保存/存为新样式 文案加"并应用"，并且**真的立刻应用**（见 frameEditCommit 的 applyNow）
     if (frameEditMode === 'edit') btn('另存为并应用', 'xj-bubbtn-no', function () { frameEditCommit('saveas') })
     if (frameEditMode === 'edit') btn('保存并应用', 'xj-bubbtn-ok', function () { frameEditCommit('save') })
     else btn(frameEditMode === 'new' ? '存为新样式并应用' : '另存为并应用', 'xj-bubbtn-ok', function () { frameEditCommit(frameEditMode === 'new' ? 'new' : 'saveas') })
@@ -17411,7 +17023,6 @@ function openFrameEditor(mode, frameId) {
     var list = framesNow()
     var base = null
     if (frameEditMode === 'new') {
-      // v839（用户要求）：新建一律以**默认（内置经典）框**为模板 ——
       //   之前是以"当前保底框"为模板，于是新建出来的框会顺带带上你正在用的那套外观/图片，
       //   看起来就像"拿错了模板"。想基于某个已有框改，请用那张卡片上的「复制」或「编辑 → 另存为」。
       var seed = frameBuiltin()
@@ -17445,13 +17056,13 @@ function openFrameEditor(mode, frameId) {
     if (frameEditNameInp) frameEditNameInp.value = String(base.name || '')
     frameEditTitleBuild()
     frameEditSlotsRefresh()
-    frameEditAttrsBuild() // v854：这一栏现在由属性区那一遍建（芯片下一行）
+    frameEditAttrsBuild()
     frameEditBtnsBuild()
     frameEditMask.style.display = 'flex'
     xjLayerUp(frameEditMask, 20500) // 从 W1(20500) 里打开 ⇒ 自动落到 20510，永远不会被父窗口盖住
     try { frameLibToggle(false) } catch (err) {}
     frameEditPreviewRefresh()
-    frameEditOpaqueWarmup(null) // v850：图片槽位的不透明包围盒是按需缓存 ⇒ 打开时预热，刷新页面后也一致
+    frameEditOpaqueWarmup(null)
   } catch (err) {
     try { xjToast('打开泡泡框编辑器失败（已跳过，其他功能不受影响）', 'no') } catch (e2) {}
   }
@@ -17486,7 +17097,6 @@ function frameEditCommit(kind) {
       if (!replaced) frames.push(draft)
       saved = draft
     }
-    // v848（用户要求）：保存 = **并应用** ——
     //   · 新建 / 另存为：把刚存的这个框**设为保底框**（defaultFrameId），这样它立刻接管桌面上所有"跟随保底"的泡泡；
     //   · 编辑保存：id 不变；如果它本来就是保底框，同样立刻重画。
     var applyNow = true
@@ -17525,8 +17135,6 @@ try {
   frameEditCard.appendChild(frameEditTitleEl)
   var frameEditNameRow = document.createElement('div')
   frameEditNameRow.className = 'xj-fename'
-  // v854：去掉「框名」两个字、这一行**居中**、输入框**短一点**。
-  // v856（用户要求）：那条分割线挪到名称栏**下面** ⇒ 顺序 = 预览 → 名字 → 分割线 → 内容显示范围与位移。
   frameEditNameRow.style.cssText = 'justify-content:center;border-bottom:1px solid rgba(32,49,112,.12);margin:6px 0 0;padding-bottom:6px'
   frameEditNameInp = document.createElement('input')
   frameEditNameInp.type = 'text'
@@ -17538,15 +17146,12 @@ try {
     try { frameEditDraft.name = String(frameEditNameInp.value || '').slice(0, 24) } catch (err) {}
   })
   frameEditNameRow.appendChild(frameEditNameInp)
-  // v853（用户要求）：框名这一行挪到**「内容显示范围与位移」上面**（也就是预览下方）——
   //   顺序：标题 → 预览 → 框名 → 内容显示范围与位移 → 左右版。这里先不挂，等预览挂完再挂。
   frameEditStageBox = document.createElement('div')
   frameEditStageBox.className = 'xj-festagebox'
   frameEditCard.appendChild(frameEditStageBox)
   frameEditCard.appendChild(frameEditNameRow)
-  // v854（用户要求）：这一栏搬进**右侧属性区**，紧跟「SVG代码 / 图片导入」芯片的下一行；
   //   元素本身是常驻的（frameEditSafeSection() 每次重建时把它重新挂进属性区）⇒ 这里不再建在卡片上。
-  // v830（用户要求）：位移并进同一个收起块 —— 不再单独占一行
   var frameEditBody = document.createElement('div')
   frameEditBody.className = 'xj-febody'
   frameEditSlotsEl = document.createElement('div')
@@ -17588,12 +17193,10 @@ function bubbleLibDel(id) {
 function applyBubbleCfgSeq() {
   try {
     if (!bubbleCfg || !Array.isArray(bubbleCfg.items) || !bubbleCfg.items.length) return
-    // v815：框库随配置一起同步（老配置没有 frames ⇒ 走内置经典框）
     try { syncFramesFromCfg() } catch (err) {}
     var seq = []
     for (var i = 0; i < bubbleCfg.items.length; i++) {
       var it = bubbleCfg.items[i]
-      // v815：把"本泡泡用哪个框 + 外观覆盖"带进运行序列（渲染时按它选框）
       var itFrame = {}
       try {
         if (it && typeof it.frameId === 'string' && it.frameId) itFrame.frameId = it.frameId
@@ -17616,7 +17219,6 @@ function applyBubbleCfgSeq() {
             if (cit && typeof cit.frameId === 'string' && cit.frameId) sideFrame.frameId = cit.frameId
             if (cit && cit.frameOverride && typeof cit.frameOverride === 'object') sideFrame.frameOverride = cit.frameOverride
           } catch (err) {}
-          // v821（P1）：并列两侧除了把框挂在 option 上（编辑器用），**也挂到 item 上** ——
           //   运行期 bubblePickChoiceStep() 返回的是 option.item，挂在 item 上才拿得到框。
           opts.push(Object.assign({ w: bubbleChoiceWeight(co), item: Object.assign({}, citem, sideFrame) }, sideFrame))
         }
@@ -17637,7 +17239,7 @@ function loadBubbleCfg() {
         if (d && d.ok && d.config) {
           bubbleCfg = d.config
           bubbleLib = (d.config.lib && Array.isArray(d.config.lib)) ? JSON.parse(JSON.stringify(d.config.lib)) : []
-          bubbleTapAdvance = d.config.tapAdvance === true // v727
+          bubbleTapAdvance = d.config.tapAdvance === true
           applyBubbleCfgSeq()
           maybeBubbleMigratePeak()
         }
@@ -17800,7 +17402,6 @@ function bubbleClearAll() {
 function bubbleCloseVisual() {
   
   bubbleTtlClear()
-  // v771：泡泡一旦真的收起，等待标记必须一起复位。`waitShown` 平时由 bubbleRenderModules 按场景重算，
   // 但"整泡关闭"（hideBubble/hideCostBubble/hideWaitBubble…）不走渲染 ⇒ 不复位就会残留成 true，
   // 之后 showWaitBubble 会误判"已经在显示等待泡泡"（历史上正是这类不同步把等待泡泡卡死的）。
   waitShown = false
@@ -17824,9 +17425,7 @@ function bubbleClearModuleRows() {
 }
 function sceneOpen(kind, renderFn, ttlMs) {
   var wasOpen = bubbleShown
-  // v821（P1）：系统泡泡（消耗 / 预警 / 等待）没有"第 n 次点击"上下文 ⇒ 默认用**保底框**；
   //   队列泡泡（normal/random/custom）由 bubbleShowSeqNext() 在调用前按该项的框画好。
-  // v851（第 4 条）：系统泡泡现在**各自也能选框**（usageSet.<kind>.frameId）——没选才跟随保底。
   try {
     if (kind === 'cost' || kind === 'alert' || kind === 'wait') {
       var sysFid = sysFrameIdOf(kind)
@@ -17883,16 +17482,13 @@ function sceneOpen(kind, renderFn, ttlMs) {
 }
 function bubbleAutoClose() {
   bubbleTtlTimer = null
-  // v789：走完这条就说明本次 TTL 已经结算，截止时刻必须清零，否则巡检会误收下一个泡泡
   bubbleTtlClear()
   if (bubbleScene && bubbleScene.kind === 'cost') { if (xjSysSwapNext()) return; hideCostBubble(); return }
   if (bubbleScene && bubbleScene.kind === 'alert') { if (xjSysSwapNext()) return; hideUsageAlertBubble(); return }
-  // v761（#161 C5）：等待交互泡泡是**常驻**的（sceneOpen 收到 ttl 0 不布计时器），正常永远走不到这里；
   // 这一支是防御性的（例如用户先点开等待泡泡再改设置导致 ttl 被重新布上），语义仍与其他系统泡泡一致。
   if (bubbleScene && bubbleScene.kind === 'wait') { if (xjSysSwapNext()) return; hideWaitBubble(); return }
   hideBubble()
 }
-// 重置当前泡泡的留存计时(点鲸鱼给第 1 泡续时,不清内容)
 function bubbleResetTtl() {
   try { if (bubbleTtlTimer) { clearTimeout(bubbleTtlTimer); bubbleTtlTimer = null } } catch (err) {}
   
@@ -17916,12 +17512,10 @@ function bubbleRenderRandom(lines) {
   }
   applyBubbleLines(lines)
 }
-// 每轮消耗提示(v720):内容改为可编辑的模块列表,与余额预警/预算同一条渲染链路。
 // 旧版是写死的三段(label/amount/hint),现在的默认内容(usageTurnCostDefaultLines)复刻它的观感。
 function bubbleRenderCostMods(amount) {
   bubbleRenderModules(usageAlertModsResolved(usageTurnCostLines(), null, null, usageCostValue(amount)))
 }
-// 等待交互提示（v761 / #161 C5）：内容取 events.<kind>.lines（缺失/空 → 默认模板），
 // 走与预警/预算/消耗同一条模块渲染链路。`{session}` 在这里就替换成当前对话名
 // （usageAlertModsResolved → usageFillText 的会话名回落），所以真实泡泡显示的是对话名而不是 `{session}`。
 function bubbleRenderWaitMods(kind) {
@@ -17951,7 +17545,6 @@ function bubbleShowSeqNext() {
   bubbleSeqIdx++
   var item = bubbleIsChoice(step) ? bubblePickChoiceStep(step) : step
   if (!item) { hideBubble(); return }
-  // v821（P1）：先按"这一项用的框"重画形状，再渲染内容（形状与内容同一帧出现，不会闪）
   //   并列步骤：优先用选中那一侧自己的框；那一侧没设、但**步骤级**设了 ⇒ 用步骤级的（兼容旧数据/手工配置）
   try {
     var frameCtx = item
@@ -17973,7 +17566,6 @@ function bubbleShowSeqNext() {
 // ===== 模块渲染引擎(B1) =====
 // 模块:{type:'text'|'balance'|'bonus'|'recharge'|'today'|'peak'|'session'|'image'|'random', text?, imgId?, color?, size?(1..8 档),
 //        lines?:[{t,w}] (random 自带句子列表), tpl?(占位符模板), len?(session 的「保留长度」，0=不截断)}
-//   v782 新增 'bonus'（赠金）与 'recharge'（充值余额）：与 'balance' 并列的内置数值模块，
 //   分别用占位符 {bonus_ds} / {recharge_ds}；**'balance' / '{balance_ds}' 的名字与行为一律不动**
 //   （历史泡泡里存的是这些字面量，改名会让老内容显示不出来）。
 
@@ -17990,9 +17582,7 @@ function bubbleAmountText() {
 function bubbleTodayText() {
   return (state.usageLabel || '今日已用') + ' ' + (state.todayUsage !== null && state.todayUsage !== undefined ? fmt(state.todayUsage, state.todayUsageCurrency || state.currency) : '--')
 }
-// v782：赠金 / 充值余额两个数值模块的取数（与「总余额(充值金额+赠金)」同源：宿主余额返回体）。
 //   ⚠️ 两个数字**可能拿不到**（厂商没有该字段、或未登录账号）⇒ 显示 `—`，**不显示 0**
-//   —— 0 的意思是"确实没有了"，与"读不到"是两件事（记账也依赖这个区分）。
 function bubbleBonusText() {
   var v = state.bonusBalance
   if (v === null || v === undefined || !isFinite(Number(v))) return '—'
@@ -18373,16 +17963,13 @@ function bubbleContentTokenMap(m) {
     v = bubbleAmountText()
     map['balance_ds'] = v
   } else if (m.type === 'bonus') {
-    // v782：赠金模块（{bonus_ds}）。取不到数 = '—'，不显示 0。
     map['bonus_ds'] = bubbleBonusText()
   } else if (m.type === 'recharge') {
-    // v782：充值余额模块（{recharge_ds}）。
     map['recharge_ds'] = bubbleRechargeText()
   } else if (m.type === 'today') {
     v = (state.todayUsage !== null && state.todayUsage !== undefined ? fmt(state.todayUsage, state.todayUsageCurrency || state.currency) : '--')
     map['expense_ds'] = v
   } else if (m.type === 'session') {
-    // v768：对话名模块 —— {session} = 当前对话标题（按模块的「保留长度」截断）
     map['session'] = bubbleSessionText(m)
   } else if (bubbleIsPeakCount(m)) {
     v = bubbleCountdownText()
@@ -18463,7 +18050,6 @@ function bubbleTplHelpToggle(m, anchor) {
     xjTplHelpEl.style.top = Math.round(top) + 'px'
   } catch (err) {}
 }
-// —— 通用「?」说明圈(v647):桌面悬浮即显示,点击固定/收起;触摸端点按开关 ——
 var xjHintEl = null
 var xjHintPinned = false
 var xjHintShownAt = 0
@@ -18619,7 +18205,6 @@ function bubbleModuleText(m, avoidIdx) {
   return t
 }
 // —— 下个时段倒计时模块:按“工作日9-12/14-18为高峰,周末全天谷价”推算下一时段切换 ——
-// v746：法定节假日同样全天谷价。前端无法自己知道放假安排，节假日清单由宿主随余额接口下发
 // （state.peakHolidays，单一来源），切换点也优先用宿主算好的绝对值（state.peakNextChangeAt）。
 var bubbleHolidaySet = null
 var bubbleHolidaySetKey = ''
@@ -18711,7 +18296,6 @@ function bubbleCountdownTick() {
         bubbleCountdownApplyStyle(x.el, x.mod, cur)
       } catch (err) {}
     }
-    // v733：非倒计时的峰谷行共用这个 ticker（只在状态真的变了时才动 DOM，不打断跑马灯）
     bubblePeakRows = bubblePeakRows.filter(function (y) { return y && y.row && y.row.isConnected })
     if (bubblePeakRows.length) {
       var peakNow = bubbleIsPeakNow()
@@ -18733,7 +18317,6 @@ function bubbleCountdownRegister(el, mod) {
   bubbleCountdownRows.push({ el: el, mod: mod })
   if (!bubbleCountdownTicker) bubbleCountdownTicker = setInterval(bubbleCountdownTick, 1000)
 }
-// —— v733：峰谷状态实时跟随 ——
 // count / nextpeak 样式由倒计时引擎逐秒刷新；其余峰谷样式（默认「高峰时段 / 空闲时段」、
 // 梁文峰谷、!?峰峰?!、简洁峰/谷）原来只在渲染那一刻取一次状态 —— 泡泡显示期间跨过峰谷切换点，
 // 文字与配色会一直停在旧状态。这里把这类行登记进同一个 1s ticker，状态变化时**原地**改写
@@ -18756,7 +18339,6 @@ function bubblePeakRowRegister(row, tx, mod, peakNow) {
   } catch (err) {}
 }
 // 跑马灯配色方案白名单（与 blockOf() / bubbleCountdownApplyStyle 用的那套一致）
-// v770：新增配色时**只改这一处**（其余调用点已改成调它，不再各自维护一串 || 判断）
 function bubbleRgbSchemeOk(s) {
   return s === 'candy' || s === 'rouge' || s === 'bamboo' || s === 'aurora' || s === 'deepsea' ||
     s === 'sunset' || s === 'forest' || s === 'champagne' || s === 'lavender' || s === 'mint' ||
@@ -18807,7 +18389,6 @@ function bubblePeakRowApply(x, peak) {
     }
   } catch (err) {}
 }
-// v209: 计算单个模块要显示的行文本(与随机选中行),每次全新计算、不跨行复用状态
 function bubbleRowContentOf(mod) {
   mod = mod || {}
   if (mod.type === 'nextpeak' || (mod.type === 'peak' && bubbleIsPeakCount(mod))) return { txt: bubbleCountTextOf(mod), line: null }
@@ -18815,7 +18396,6 @@ function bubbleRowContentOf(mod) {
     var bv = bubbleIsModelMod(mod) ? apiModelBalanceText(mod.modelId) : bubbleAmountText()
     return { txt: bubbleContentText(mod, bv), line: null }
   }
-  // v782：赠金 / 充值余额两个数值模块（与「总余额(充值金额+赠金)」并列，取不到数时自动文案是 —）
   if (mod.type === 'bonus') return { txt: bubbleContentText(mod, bubbleBonusText()), line: null }
   if (mod.type === 'recharge') return { txt: bubbleContentText(mod, bubbleRechargeText()), line: null }
   if (mod.type === 'today') {
@@ -18823,7 +18403,6 @@ function bubbleRowContentOf(mod) {
     return { txt: bubbleContentText(mod, '今日已用 ' + tv2), line: null }
   }
   if (mod.type === 'session') {
-    // v768：对话名模块（自动内容 = 截断后的对话名；留空 tpl 时直接用自动内容）
     return { txt: bubbleContentText(mod, bubbleSessionText(mod)), line: null }
   }
   if (mod.type === 'quota') {
@@ -18979,7 +18558,6 @@ function bubbleRowsTo(parentEl, mods) {
     try {
       var compFs = window.getComputedStyle ? parseFloat(window.getComputedStyle(blk.el).fontSize) : 0
       var multNow = bubbleModuleFontU(blk.fSize)
-      // v846（用户反馈"安全区拉窄还是没折行"的**真正原因**）：
       //   这里原本按**写死的 560u** 判定折行，而且会给每一行写**内联** white-space / maxWidth，
       //   内联样式优先级高于 CSS ⇒ 安全区比 560u 窄时，文字照样不折（我前面加的那些 CSS 规则全被它盖掉）。
       //   现在：**框用了内容限制范围时，折行上限 = 文字层自己的宽度（就是安全区宽度）**，
@@ -19014,7 +18592,6 @@ function bubbleRowsTo(parentEl, mods) {
   // 倒计时块:注册文字节点(带底色时为内层 span),由每秒 ticker 刷新文案与配色
   function registerIfCountdown(blk) {
     if (bubbleIsPeakCount(blk.mod)) bubbleCountdownRegister(blk.tx, blk.mod)
-    // v733：非 count 的峰谷行登记到同一个 ticker，状态切换时原地刷新（原来只在渲染时取一次）
     else if (blk.mod && blk.mod.type === 'peak') bubblePeakRowRegister(blk.el, blk.tx, blk.mod, blk.curPeak)
   }
   // 超链接模块:仅真实泡泡(textBox)内可点击,新标签页打开;预览/编辑不弹窗
@@ -19079,7 +18656,6 @@ function bubbleRowsTo(parentEl, mods) {
       var chunk = []
       for (var c = s; c < grp.length && c < s + MOD_MAX; c++) {
         var cm = grp[c] || {}
-        // v209: 每行内容由独立函数一次算出(文本+随机选中行),不在行间复用状态
         var rowContent = bubbleRowContentOf(cm)
         if (!rowContent || rowContent.txt === '' || rowContent.txt === undefined || rowContent.txt === null) continue
         chunk.push(blockOf(cm, rowContent))
@@ -19143,7 +18719,6 @@ function bubbleRowsTo(parentEl, mods) {
 // 当前泡泡正在显示的模块列表(供场景切换时记录;显示期间不再即时整泡重绘,
 // 避免用户观看时内容被刷新打断——更新统一在“泡泡消失→下一次显示”的渲染采用最新 state)
 var bubbleLiveMods = null
-// v761（#161 C5）：当前是否正显示「等待交互」的常驻泡泡。只有真正渲染出等待内容时才置位，
 // 因此拿它做幂等判断（同名再次入队直接丢弃）不会把"排了队但还没轮到"的项误判成已显示。
 var waitShown = false
 function bubbleRenderModules(mods) {
@@ -19152,7 +18727,6 @@ function bubbleRenderModules(mods) {
       restoreBubbleLines()
       return
     }
-    // v761（#161 C5）：等待交互泡泡（kind:'wait'）从布场景到渲染都是同步完成的，所以真正的
     // "已显示"标记放在这里取；其它场景/关闭路径会把 bubbleScene 置空或换 kind，因此
     // 该标记不可能残留成"其实没显示却以为在显示"。
     waitShown = !!(bubbleScene && bubbleScene.kind === 'wait')
@@ -19167,7 +18741,6 @@ function bubbleRenderModules(mods) {
 }
 // 编辑器真实泡泡预览:用与真实相同的宽度 B 排版(保证换行判定一致),
 // 再整体 CSS 缩放放入卡片,因此预览与实际逐像素同排版
-// v825（P3）：可选第 4 个参数 opts = { frame, override } —— 传了就用**这一项真正会用到的框 + 覆盖**渲染，
 //   否则照旧"抄真实泡泡当前的 SVG"（老调用点行为一字不变）。
 function bubblePreviewInto(container, mods, widthPx, opts) {
   try {
@@ -19224,15 +18797,12 @@ function bubblePreviewInto(container, mods, widthPx, opts) {
     tb.className = 'xj-text'
     tb.style.opacity = '1'
     tb.style.transition = 'none'
-    // v823（P2）：形状是从真实泡泡抄来的，文字色也照抄一份 —— 否则设了"框级文字默认色"后，
     //   编辑器预览会显示成默认灰蓝、真实泡泡却是用户设的颜色（"预览一个样、真实另一个样"）。
     //   逐行显式设过颜色的行仍然优先（它们自带内联 color，继承不会盖掉）。
-    //   v825（P3）：指定了 opts.frame 时，颜色/几何都按**那个框**算（而不是照抄真实泡泡）。
     try {
       if (o.frame) tb.style.color = o.frame.textColor ? String(o.frame.textColor) : ''
       else tb.style.color = textBox && textBox.style ? String(textBox.style.color || '') : ''
     } catch (err) {}
-    // v825（P3）：安全区几何 —— 指定框时按它的 safe 算，否则照抄真实泡泡的文字层
     try {
       var stq = o.frame ? frameTextStyleOf(o.frame) : null
       if (stq) {
@@ -19260,7 +18830,6 @@ function bubblePreviewInto(container, mods, widthPx, opts) {
     bubbleRowsTo(tb, mods || [])
   } catch (err) {}
 }
-// 点击鲸鱼:
 //  - 消耗泡泡存在时优先级最高:忽略点击(点泡泡才关)
 //  - 当前无泡泡:开新轮从第 1 次点击开始
 //  - 正显示第 2 次及以后的泡泡:回到序列开头(重开第 1 次点击泡泡)
@@ -19270,20 +18839,18 @@ function xjClick() {
     try { if (typeof xjExpressionTap === 'function') xjExpressionTap() } catch (err) {}
     try { if (typeof xjTriggerClickQuotaRefresh === 'function') xjTriggerClickQuotaRefresh() } catch (err) {}
     if (!bubbleOn) return
-    if (bubbleScene && (bubbleScene.kind === 'cost' || bubbleScene.kind === 'alert')) return // 消耗/预警提醒期间点鲸鱼不动作(点泡泡才关)
+    if (bubbleScene && (bubbleScene.kind === 'cost' || bubbleScene.kind === 'alert')) return
     if (!bubbleShown) {
       bubbleRoundOn = true
       bubbleSeqIdx = 0
       bubbleShowSeqNext()
       return
     }
-    // v777：等待交互提示期间点角色 —— 开关「点按角色关闭提示气泡」打开时，点角色＝收起这条等待提示
     //（默认关：保持"点角色不动等待提示"，只有点泡泡才关）。收起来后 pollWaitState 不会把它弹回来。
     if (bubbleScene && bubbleScene.kind === 'wait') {
       if (waitCharCloseOn()) dismissWaitBubble()
       return
     }
-    // v727：开启「点按角色推进泡泡队列」→ 点角色＝往后推进一项（不再回到第 1 项）；
     // 已是最后一项时与「点泡泡」一致：收起泡泡，下次点按从第 1 项开始。
     if (bubbleTapAdvance) { bubbleNext(); return }
     if (!bubbleRoundOn) return // 非手动轮场景:不动
@@ -19303,12 +18870,9 @@ function bubbleNext() {
     if (!bubbleShown) return
     if (bubbleScene && bubbleScene.kind === 'cost') { hideCostBubble(); return }
     if (bubbleScene && bubbleScene.kind === 'alert') { hideUsageAlertBubble(); return }
-    // v777：等待交互泡泡**可以点掉**（用户反馈「无法点击关闭」）。原来的实现在这里是 `return`
     //（设计意图是"别让误点把'正在等待你回答'收掉"），但真机上用户就是想把它点掉 ⇒ 改成：
     // 点泡泡 = 收起，并记住"这条挂起已被点掉"，pollWaitState 不再自动弹回（回答/批准或下一次新挂起照常）。
     if (bubbleScene && bubbleScene.kind === 'wait') { dismissWaitBubble(); return }
-    // v761（#161 C5）曾在此处"等待交互泡泡点它不关"（必须等被回答/批准）——
-    // v777 按用户反馈改成"可点关"，语义与实现见上面的 dismissWaitBubble()；这里不再拦截。
     if (bubbleRoundOn && bubbleSeqIdx < bubbleSeq.length) { bubbleShowSeqNext(); return }
     hideBubble()
   } catch (err) {}
@@ -19335,7 +18899,6 @@ function hideBubble() {
 }
 function showCostBubble(amount) {
   if (!bubbleOn || !turnCostOn) return
-  // v778：②区「冒泡提示」勾选框（events.turnCost.bubbleOn）以前**只写不读** —— 取消勾选照样弹。
   //   同类问题（"控件有值、没有消费方"）与本次修的音量滑块同源，一并接上：
   //   缺省（未设置/旧数据）= 照常冒泡，只有**显式**取消勾选才不弹 ⇒ 老用户行为不变。
   try {
@@ -19343,7 +18906,6 @@ function showCostBubble(amount) {
     if (tcCfg.bubbleOn === false) return
   } catch (err) {}
   // 进入系统泡泡队列(等级3):若同批有预警/预算,则排在它们之后展示
-  // v851：带上"每轮消耗提示"自己的框（空 = 跟随保底）
   xjSysPush({ kind: 'cost', amount: amount, frameId: sysFrameIdOf('cost'), rank: 3 })
 }
 function hideCostBubble() {
@@ -19364,7 +18926,6 @@ var USAGE_ALERT_TTL = 6500 // 提醒泡泡停留毫秒数
 var xjSysQueue = []
 var xjSysItem = null // 当前正展示的 {kind, mods/amount, rank}
 var xjSysTimer = null
-// 队列插入（v772 起抽成函数，供 push / 抢占退回 共用）：
 //   rank 小的先出（1 今日预算 / 2 余额预警 / 3 每轮消耗 / 4 等待交互）；
 //   **同档的「每轮消耗」后入先出** —— 新的一轮消耗插到已有消耗项之前 ⇒ 新的置顶，旧的排队；
 //   其它档位保持先入先出（预警/预算按发生顺序看更合理），等待交互项永远排在最前。
@@ -19382,7 +18943,6 @@ function xjSysQueueInsert(item) {
   xjSysQueue.splice(pos, 0, item)
   return pos
 }
-// 展示一项（v772 抽成函数：tick / 淡切下一项 / 抢占都走这一份，避免三处各写一遍又不一致）
 function xjSysOpenItem(item) {
   xjSysItem = item
   if (item.kind === 'cost') {
@@ -19398,7 +18958,6 @@ function xjSysPush(item) {
   try {
     if (!bubbleOn || !bubbleBox || !textBox) return false
     if (!item || !item.kind) return false
-    // v772：**等待交互（授权/提问）享有最高优先级，永远不会被"消耗泡泡正开着"挡住**。
     // 整轮对话都卡在等你回答/批准，它必须立刻可见；正在展示的其它系统泡泡（消耗/预警）退回队列，
     // 等挂起解除后照旧继续 —— 用户真机反馈「已有每轮消耗提示时，授权与提问不会显示」。
     
@@ -19420,7 +18979,6 @@ function xjSysPush(item) {
     }
     // 正在展示消耗泡泡时,新提醒退化为居中卡片(避免与消耗内容抢层);排队中的则按序等
     if (costBubbleActive && !xjSysItem) return false
-    // v772：**每轮消耗改后入先出** —— 新一轮消耗直接置顶，原来那条退回队列（点击时按"新→旧"回看）。
     if (item.kind === 'cost' && xjSysItem && xjSysItem.kind === 'cost') {
       var pre2 = xjSysItem
       xjSysItem = null
@@ -19440,13 +18998,12 @@ function xjSysTick() {
     if (!bubbleOn || !bubbleBox || !textBox) { xjSysQueue = []; xjSysItem = null; return }
     if (xjSysItem) return
     if (!xjSysQueue.length) return
-    // 存在尚未入队的正展示系统泡?仅在鲸鱼空闲且无我们自己队列项时取下一个
     
     // 正常走不到这里；但万一 item 被别的路径清掉而场景还停在等待内容上，也不能抢它的层。
     if (costBubbleActive || waitShown || (bubbleScene && bubbleScene.kind === 'alert')) return
     var item = xjSysQueue.shift()
     if (!item) return
-    xjSysOpenItem(item) // v772：展示逻辑抽成一份（tick / 淡切 / 抢占共用）
+    xjSysOpenItem(item)
   } catch (err) {}
 }
 function xjSysDone() {
@@ -19462,7 +19019,7 @@ function xjSysSwapNext() {
     if (!xjSysQueue.length || !bubbleOn || !bubbleShown) return false
     var item = xjSysQueue.shift()
     if (!item) return false
-    xjSysOpenItem(item) // v772：与 tick / 抢占同一份展示逻辑
+    xjSysOpenItem(item)
     return true
   } catch (err) { return false }
 }
@@ -19478,7 +19035,6 @@ function hideUsageAlertBubble() {
   bubbleCloseVisual()
   xjSysDone()
 }
-// ===== v761（#161 C5）：等待交互的**常驻**泡泡（提问 / 授权）=====
 // 语义与消耗(3)/预警(2)/预算(1)三档系统泡泡不同：那几档是"显示 N 秒自动关"，而挂起泡泡要
 // **在挂起存在期间一直显示**，直到宿主在 wait.json 里说挂起解除了 → pollWaitState() 调 hideWaitBubble()。
 // 复核后的实现方式（改动面最小的那一版）：
@@ -19488,7 +19044,6 @@ function hideUsageAlertBubble() {
 //     所以 0 天然"不布自动关闭计时器"；bubbleResetTtl 也带 `ttlMs > 0` 守卫，不会给它补上计时器。
 //     既有 cost/alert 的取值（turnCostCloseMs / usageRemindTtlMs）完全没动。
 
-// 幂等 + 换类型（**v771 修掉真机卡死**）：等待泡泡**永远只有一条**，内容 = 宿主当前上报的那一条挂起。
 // 依据：宿主 `waitState` 也只有一个槽位（`notePendingEvent` 里每次 `waitState.pending = {...}` 覆盖），
 // 所以客户端"镜像最新一条"就与宿主同口径，不需要（也不能）排队多条常驻泡泡。
 
@@ -19558,7 +19113,6 @@ function hideWaitBubble() {
     if (xjSysQueue.length !== beforeLen) xjSysTick()
   } catch (err) {}
 }
-// v777（用户反馈「授权提示/提问提示无法点击关闭」）：
 //   · 默认：**点泡泡**即可关掉等待气泡（点角色不管，除非打开下面的开关）；
 //   · 开关「点按角色关闭提示气泡」打开后：**点角色**也能关；
 //   · 关掉的是"这条挂起"——宿主每秒还会下发同一条挂起（pollWaitState 是每分钟…不是，是每秒对齐一次），
@@ -19604,7 +19158,6 @@ function animateAmount(from, to, currency, duration) {
     try { xjUpdateAgyPill() } catch (err) {}
     return
   }
-  // 消耗金额泡泡显示期间，余额数字滚动不触碰金额行
   if (costBubbleActive) return
   if (animId) cancelAnimationFrame(animId)
   if (from === null || !isFinite(from)) from = to
@@ -19679,7 +19232,6 @@ function express() {
   root.style.right = 'auto'
   root.style.bottom = 'auto'
   root.style.left = state.left + 'px'
-  // v785：最后一道保险 —— 所有"写 state.top"的路径最终都会走到这里，统一把顶边夹出"窗口控件带"
   // （拖动/吸附/settle 各自也夹了一次；这里兜住启动、自愈、外部直接改 state 等路径）。
   // 见 clampWidgetTop：下限 = 叠层下沿（普通浏览器为 0 ⇒ 与以前完全一致）。
   state.top = clampWidgetTop(state.top)
@@ -19796,7 +19348,6 @@ function refreshFlip() {
     express()
   } catch (err) {}
 }
-// 计算图像（鲸鱼 img 元素）的中心点：img 占挂件盒右下 59.45%（盒为正方形），
 // 翻转时整个盒镜像，图像视觉中心随之翻到左侧。
 // flipped=false → 图像在盒内右侧；flipped=true → 镜像后在盒内左侧。
 function artCenterAt(left, top, w, h, flipped) {
@@ -19805,7 +19356,6 @@ function artCenterAt(left, top, w, h, flipped) {
   var cy = top + h - iw / 2
   return { cx: cx, cy: cy }
 }
-// v739（用户反馈「每次新实例的第一次余额请求都失败」）：冷启动时凭据服务可能还没就绪，
 // 首次 DNS+TLS 也最慢；而客户端 25s 超时会先于宿主的两段重试结束 —— 结果是第一次必失败、
 // 只能干等 60 秒后的下一轮。这里失败后快速重试两次（1.5s / 3s），成功即重置计数。
 var balanceRetryLeft = 2
@@ -19818,6 +19368,7 @@ function balanceRetryLater() {
 function refresh(manual) {
   if (busy) return
   busy = true
+  if (manual) { try { if (typeof xjFlashAgyPill === 'function') xjFlashAgyPill() } catch (err) {} }
   if (animDelayTimer) { clearTimeout(animDelayTimer); animDelayTimer = null }
   if (manual || state.balance === null) { state.status = 'loading'; render() }
   var ctrl = null
@@ -19894,7 +19445,6 @@ function refresh(manual) {
       } else {
         state.status = 'error'
         state.message = (data && data.error) ? String(data.error) : '获取失败'
-        // v781：把宿主的错误码也打到控制台 —— "只登录客户端读不到余额"这类反馈里，
         //   界面只显示一句人类可读的文案，而 code（NO_KEY / BOTH_FAILED / SHAPE …）才是排查入口。
         try { console.warn('[xiaojiang] 余额读取失败', (data && data.code) || '', state.message) } catch (err) {}
         render()
@@ -19914,7 +19464,6 @@ function refresh(manual) {
 }
 var soundOn = true
 var soundVol = 0.9
-// v866（用户要求）：按压/松开音的**独立**开关 —— 以前 ① 区那个 [✓] 其实是全局 soundOn 兼着当它用，
 //   用户希望它"真正只管按压"。true/false 落 size.json 的 pressOn；soundOn 改为**派生**（见 refreshSoundMaster()）。
 var pressOn = true
 var soundSet = '00'
@@ -19928,7 +19477,6 @@ var scrollGapOn = false
 var scrollGapPx = 17
 var menuBtnHide = false // 主菜单开关:隐藏挂件菜单按钮,改为右键小江唤出菜单
 
-// v748：默认值仍是「开」，但**宿主会先看有没有 Local 模型** —— 没配就一律按关闭处理，
 // 所以这里保持默认 true 是安全的（不会让没配 Local 的用户被扫盘），也不会因为一次普通保存
 // 就把老用户的开关写成 false。开关 UI 现只在 Local 模型的设置子菜单里（见 localSessStatsCheckbox）。
 var localStatsOn = true
@@ -19940,7 +19488,6 @@ var configSavePending = false   // 加载期间被挡下的保存，加载完成
 var xjToastEl = null
 var xjToastTimer = null
 // 固定定位的小提示条（自动消失；同一时刻只留一条）
-// v796（用户反馈）：① 复制类提示**别停 8 秒**（太久）② 别复用深红"报错条"外观（用户觉得像系统自带的、与主题不一致）
 //   ⇒ 加 kind：'ok' 用与菜单一致的浅色卡片 + 1.4 秒；'err'（默认值，既有调用不用改）仍是深红 + 8 秒。
 function xjToast(msg, kind, ms) {
   try {
@@ -19964,7 +19511,6 @@ function xjToast(msg, kind, ms) {
     xjToastEl.innerHTML = msg
     if (xjToastTimer) clearTimeout(xjToastTimer)
     xjToastTimer = setTimeout(function () {
-      // v744：toast 也是登记过的 body 节点，必须 detach（否则 DOM 守护会把它补挂回来 → 提示条永不消失）
       try { if (xjToastEl) xjBodyDetach(xjToastEl) } catch (err) {}
       xjToastEl = null
     }, typeof ms === 'number' ? ms : (isOk ? 1400 : 8000))
@@ -19983,9 +19529,7 @@ function configSaveFailNotice(detail) {
     '<br>已自动重试一次。若持续失败，请检查 插件数据目录是否可写。')
 }
 function configPayload() {
-  // v868（用户报"取消勾选按压音效没效果、重开又勾上"）：载荷里**漏了 pressOn** ——
   //   宿主白名单、读侧合并、客户端回填都做了，唯独这里没发 ⇒ 宿主 pickB 走"沿用旧值(true)" ⇒ 永远存不住。
-  //   与 v863 的 subagent.mute 是同一类"半截活"：新键必须走完 **四件套**
   //   ① 客户端 PUT 载荷 → ② 宿主写侧白名单 → ③ 宿主读侧合并 → ④ 客户端回填。
   return JSON.stringify({ scale: state.scale, sound: soundOn, pressOn: pressOn !== false, vol: soundVol, soundSet: soundSet, usageMode: usageMode, peakMode: peakMode, bubbleOn: bubbleOn, turnCostOn: turnCostOn, turnCostCloseMs: turnCostCloseMs, scrollGapOn: scrollGapOn, scrollGapPx: scrollGapPx, menuBtnHide: menuBtnHide, localStatsOn: localStatsOn })
 }
@@ -20011,7 +19555,6 @@ function saveConfig() {
   
   if (!configLoaded) { configSavePending = true; return null }
   try {
-    // 返回 Promise（v743：Local 统计开关需要"等服务端确认后再刷新"）。
     // configPut 自带重试与失败提示、且链尾有 catch，所以不会有 unhandled rejection。
     var p = configPut(configPayload(), false)
     // 锚点位置记忆：记录相对边框的离边距离，窗口 resize 后保持（localStorage）。
@@ -20045,7 +19588,7 @@ function saveAnchorPos() {
   } catch (err) {}
 }
 function setUsageMode(v) {
-  usageMode = 'ledger' // 用量记录为唯一记账方式(token 模式已下线)
+  usageMode = 'ledger'
   saveConfig()
   refresh(false)
 }
@@ -20063,11 +19606,9 @@ function setTurnCostOn(v) {
   saveConfig()
   if (!turnCostOn) hideCostBubble()
 }
-// v720:「自定义提示」窗口打开期间,秒数先只改内存(turnCostCloseDefer),取消可还原
 var turnCostCloseDefer = false
 var turnCostCloseDeferSnap = 0
 function setTurnCostClose(v) {
-  // v720:去掉"提示关闭时不许改秒数"的早退 —— 「自定义提示」窗口里该输入是启用的,
   // 值要能存下来(启用开关在菜单行,开关关闭时该值只是暂不生效)。
   var n = Math.max(0, Math.round(Number(v) || 0))
   turnCostCloseMs = n * 1000
@@ -20125,9 +19666,7 @@ function setLocalStatsOn(v) {
   localStatsOn = v !== false
   if (localSessStatsToggle) localSessStatsToggle.checked = localStatsOn
   var after = function () {
-    // v748：这里原来调的是 openApiModelPanel 内部的局部函数 refreshModelList()，
     // 在顶层作用域里根本不存在 → 异常被 try/catch 吞掉，"重取模型列表"其实从没发生过。
-    // 现在按别处同一套做法刷新：模型列表 + （若开着）记账子界面，再原地刷新 本地会话用量行
     // （用量行的文字来自刚取回的模型列表，所以要等回调，不能立刻读旧缓存）
     try { loadApiModels(refreshOpenLocalRow, true) } catch (err) { refreshOpenLocalRow() }
     try { if (usagePanelOpen && usageSet !== null) rebuildUsageSubShell() } catch (err) {}
@@ -20194,19 +19733,16 @@ function setVol(v) {
 
 // 它同时管三件事：① 出声与否（播放路径都看 soundOn）；② 关掉时**立刻挂起** AudioContext，
 // 把系统睡眠交还给用户，而不是等 1 分钟空闲；③ 重新打开时立刻预热，恢复"点按即响"的跟手度。
-// v869（用户报"点全部音效前面那个框无法取消勾选"）：根因是**派生逻辑反向覆盖** ——
 //   顶行 [✓] 显示的是 soundOn，而 soundOn 由 refreshSoundMaster() 算，那里读的是**已持久化**的
 //   usageSet.taskEnd.on（面板正在改的是缓冲 bufTaskEndOn）⇒ 三个事件通道仍被判成"开" ⇒ soundOn 又变 true ⇒ 勾回去。
 //   修法：① 顶行 [✓] 改成**直接读四行通道的开关**（不绕 soundOn）；② 派生 soundOn 时优先用面板登记的取值器。
 var sndChannelOnGetters = null // { press, turnCost, question, approval } -> boolean（由面板登记，关面板清空）
 
 var xjSndDbg = []
-// v871（用户报"『全部音效』前面的框还是点不动"）：顶行 [✓] 也中了同一个 input 顺序坑 ——
 //   点它时浏览器先发 input，此刻四个通道**还是开**（change 还没跑）⇒ 同步把顶行勾回 true，
 //   随后 change 读到的是 true ⇒ setAllSoundChannels(true) 反而"全开"。
 //   修：顶行被用户操作后加 400ms 短路锁，期间同步**不写**它。
 var sndTopLockUntil = 0
-// v872（用户截图反馈："按压松开音量的开关没有同步"）：
 
 //   我原来只靠"卡上的 change 冒泡"去同步四行 ⇒ 实测没同步（节上未勾、行上仍勾）。
 //   改成：写状态的人**直接**触发同步 —— 面板把 syncSoundChannelRows 登记到 sndSyncHook，
@@ -20241,11 +19777,9 @@ function sndChannelFlags() {
   try { var a = soundEventCfg('approval') || {}; out.approval = a.on !== false && a.soundOn !== false } catch (err) {}
   return out
 }
-// v866：由各通道状态**派生**全局开关 soundOn —— 任一声道可响（按压 = pressOn && soundVol>0；三个事件 = soundOn 键/音量）
 //   ⇒ soundOn = true（音频上下文保持可用）；四个通道全关 ⇒ false（沿用原来"挂起上下文、交还系统睡眠"的副作用）。
 function soundChannelOns() {
   var out = { press: false, turnCost: false, question: false, approval: false }
-  // v869：面板开着时以**界面为准**（四行的开关 + 实时音量），否则退回持久化取值
   try {
     if (sndChannelOnGetters) {
       out.press = !!sndChannelOnGetters.press() && Number(soundVol) > 0
@@ -20278,11 +19812,10 @@ function refreshSoundMaster() {
     }
   } catch (err) {}
 }
-// v866：按压/松开音开关（落 size.json 的 pressOn）
 function setPressOn(v) {
   pressOn = v !== false
   try { refreshSoundMaster() } catch (err) {}
-  try { sndSyncNow() } catch (err) {} // v872：立刻把四行/顶行同步过来
+  try { sndSyncNow() } catch (err) {}
   try {
     var p = saveConfig()
     if (p && typeof p.then === 'function') p.catch(function () {})
@@ -20317,9 +19850,6 @@ var releaseAudio = null
 var pressing = false
 var pressEnded = false
 var releasePlayed = false
-// v745：不再需要 releaseTimer —— 点按时由 playReleaseAt() 在**音频线程**排期（见 pressUp）
-// —— v752：本体按压/松开音改走「片段路由」——
-// 起因：issue 里那台机器上 /xiaojiang/sound/press.mp3?set=… 会被本机的一层东西（代理/安全软件）
 // 拦成**空的 204**（响应头里没有 Date、还多出 pragma: no-cache，不是本进程发出的），
 // 0 字节送进 decodeAudioData 就抛 EncodingError → 只剩静音；
 // 而同一台机器上 /xiaojiang/audio-fragment?id=<片段> 是 200 且能解码。
@@ -20336,13 +19866,11 @@ function soundSlotUrls(slot, groupId) {
     if (g && g.id === gid) { frag = String(g[slot] || ''); break }
   }
   var legacy = '/xiaojiang/sound/' + (slot === 'press' ? 'press' : 'release') + '.mp3?set=' + encodeURIComponent(gid)
-  // 组信息还没到（audio.json 未返回）或找不到组 → 与旧行为完全一致，走老路由
   if (!frag) return { url: legacy, alt: '', empty: false }
   return { url: '/xiaojiang/audio-fragment?id=' + encodeURIComponent(frag), alt: legacy, empty: false }
 }
 function applySoundSet() {
   try {
-    // v729：切音效组 / 开关音效时把本轮播放状态一并复位，
     // 避免残留 releasePlayed=true 把新组的松开音整体吃掉（与 playPress 的修复配套）
     pressEnded = false
     releasePlayed = false
@@ -20361,16 +19889,13 @@ function applySoundSet() {
       releaseAudio.preload = 'auto'
       releaseAudio.volume = soundVol
     }
-    // v745：把这组的按压/松开音**预取+预解码**（Web Audio 下 preload='auto' 不解码）。
     
     // ⚠️ 不变式：这里预热的 URL 必须与上面建元素用的 URL **逐字符相同**（同一个变量，不再各写一遍字面量）——
-    //    一旦"预热 A、播放 B"，点按就会退回异步解码路径，手感立刻变钝（0.3.3 那次"变钝"的根因）。
     xjWarm([pu.empty ? '' : pu.url, ru.empty ? '' : ru.url])
   } catch (err) {}
 }
 function playPress() {
   if (!soundOn) return
-  // v729 修复：**本轮状态复位必须放在「按压槽留空」分支之前**。
   // 原实现里 pressAudio 为空时直接 return，跳过了 releasePlayed = false；而 playRelease()
   // 一旦把 releasePlayed 置为 true 就再没有任何地方复位它 → 结果是只有第一次松开有声音，
   // 之后每次点击都静音（用户实测：新建音效组只填松开音时复现）。
@@ -20397,10 +19922,8 @@ function playPress() {
     if (p && typeof p.catch === 'function') p.catch(function () {})
   } catch (err) {}
 }
-// 点按时"松开音提前多少毫秒进场"（v745 把它做成**可调参数**，按耳朵微调即可）：
 //   0  = 松开音正好接在按压音结束那一刻（无缝、不重叠）
 //   30 / 50 = 轻微交叠（更"黏"）
-//   100 = 明显重叠（听感上可能像"重复播放"。0.3.0 代码里写的是 100，但它的主线程 setTimeout
 //         经常迟到、实际几乎听不到重叠；我们用音频线程精确排期，所以别照抄 100）
 // 当前取值：**40**（用户在 30/50 之间试听后选定）
 var RELEASE_LEAD_MS = 40
@@ -20431,7 +19954,6 @@ function pressDown() {
   pressVisualStartedAt = performance.now()
   body.style.transform = SQUISH
   pressing = true
-  // v868（用户报"取消勾选按压音效没效果"）：pressOn 以前只是存了个状态、**没接到播放上**。
   //   闸门放在这里（真实点按的唯一入口），试听走 playPress() 直接调用 ⇒ 试听始终有声。
   if (pressOn === false) return
   playPress()
@@ -20447,7 +19969,6 @@ function pressUp() {
   }
   body.style.transform = 'scaleY(1) scaleX(1)'
   pressing = false
-  // v868：静音按压时松开音也不响（顺手把 releasePlayed 标记收干净，避免下次误触发）
   if (pressOn === false) {
     try { releasePlayed = true } catch (err) {}
     return
@@ -20561,7 +20082,6 @@ function positionMenu() {
       menuBox.style.left = 'auto'
       menuBox.style.transformOrigin = 'bottom right'
     }
-    // 菜单底边悬在鲸鱼素材顶部上方：素材占挂件底部 59.45% 高度，
     // 其顶部位于 root 底部往上 59.45% 处（= 距顶部 40.55%）。按钮顶边在
     // 素材顶部下方 4px，若菜单底边对齐按钮顶边会压住素材顶部，导致被菜单遮挡。
     var imgRect = (typeof img !== 'undefined' && img && img.getBoundingClientRect) ? img.getBoundingClientRect() : null
@@ -21314,7 +20834,6 @@ function xjSpriteMatches(url) {
     var actual = String(img.src || '')
     if (!actual) return false
     if (actual === url) return true
-    // 全局注入层把鲸鱼资源代理成 data/blob，读取时仍还原成逻辑地址；原生 img.src 则是绝对 URL。
     if (actual.indexOf('data:') === 0 || actual.indexOf('blob:') === 0) return xjLogicalSpriteUrl === url
     return xjNormalizeSpriteUrl(actual) === xjNormalizeSpriteUrl(url)
   } catch (err) { return false }
@@ -21523,7 +21042,6 @@ function deleteRole(id) {
 }
 // —— 导入：文件 → 裁剪弹窗 → 上传 ——
 var cropState = null
-// v828：裁剪结果的去处 —— 'role'（默认，角色导入那条老路）| 'bubble-img'（泡泡框编辑器的图片模式）
 var cropTarget = 'role'
 var cropTargetCb = null
 // 手写 GIF 帧数解析：返回图像分隔符(0x2C)数量（1 = 静态，>1 = 动图）
@@ -21633,7 +21151,6 @@ function onRoleFileChosen(input) {
 }
 function openCropModal(dataUrl, fileName, target, cb) {
   try {
-    // v828：第三个/第四个参数只在泡泡框编辑器的图片模式里用；角色的调用点（两个参数）行为完全不变
     cropTarget = (target === 'bubble-img') ? 'bubble-img' : 'role'
     cropTargetCb = (typeof cb === 'function') ? cb : null
     var imgEl = new Image()
@@ -21655,7 +21172,6 @@ function openCropModal(dataUrl, fileName, target, cb) {
       cropAngle.value = '0'
       cropAngleNum.value = '0'
       positionCrop()
-      // v744：裁剪窗口既可能从主菜单打开，也可能从资源管理(20300)/泡泡编辑器(20500)里打开，
       // 固定 20000 在后者会被父窗口盖住 → 动态抬层（见 visibleTopZ 上方的分层表）
       xjLayerUp(cropMask, 20000)
       cropMask.style.display = 'flex'
@@ -21778,7 +21294,6 @@ function flipCrop(axis) {
 function confirmCrop() {
   try {
     if (!cropState) return
-    // v828：裁剪窗口多了一个"导出到泡泡图库"的目标（角色那条路一个字节都没动）
     var toBubbleImg = (cropTarget === 'bubble-img')
     var name = (cropNameInput.value || '').trim().slice(0, 16) || (toBubbleImg ? '泡泡图' : '新角色')
     // 用与预览一致的变换把当前可视画面放大导出为 610×610，
@@ -21847,7 +21362,6 @@ function hideCropModal() {
   cropMask.style.display = 'none'
   cropState = null
   cropDrag = null
-  // v828：目标与回调一次性用完就清（默认回到"角色"这条路）
   cropTarget = 'role'
   cropTargetCb = null
 }
@@ -22166,7 +21680,6 @@ function audioEditPreviewEnsure(force) {
       audioEditPreviewRelease.preload = 'auto'
       audioEditPreviewRelease.volume = soundVol
     }
-    // v745：试听也要预热（否则第一次点按试听同样是"按下音慢半拍"）
     xjWarm([
       pressId ? '/xiaojiang/audio-fragment?id=' + encodeURIComponent(pressId) : '',
       releaseId ? '/xiaojiang/audio-fragment?id=' + encodeURIComponent(releaseId) : '',
@@ -22242,7 +21755,6 @@ function audioEditPreviewPlayRelease(delaySec) {
 }
 function stopAudioEditPreview() {
   try {
-    // v745：松开音改由音频线程排期，没有主线程定时器要清
     if (audioEditPreviewEl) {
       audioEditPreviewEl.pause()
       audioEditPreviewEl.currentTime = 0
@@ -22345,7 +21857,7 @@ function openAudioCrop(arrayBuf, fileName) {
       drawAudioCrop()
       try { audioCropName.value = '' } catch (err) {}
       updateAudioCropOkState()
-      xjLayerUp(audioCropMask, 20500) // v744：音频裁剪也可能从资源管理(20300)里打开
+      xjLayerUp(audioCropMask, 20500)
       audioCropMask.style.display = 'flex'
     }, function () { alert('音频解码失败') })
   } catch (err) {}
@@ -22869,7 +22381,6 @@ function setupHitTest(url) {
       }
     }
     probe.onerror = function () {
-      // 图片加载失败：不能把整页当成鲸鱼命中区吞掉事件（会全页面点不动），
       // 标记失败，命中判定退回图像矩形区域。
       hitFailed = true
       applyHitClip('')
@@ -22941,7 +22452,6 @@ function buildHitClipPath() {
   }
 }
 function isXjHit(e) {
-  // 命中图未就绪/失败时：绝不默认“全屏都是鲸鱼”。
   // 加载中 → 返回 false（不拦截页面）；加载失败 → 退回图像矩形区域，仅挂件区域可拖。
   if (!hitCanvas || !hitReady) {
     if (!hitFailed) return false
@@ -23018,18 +22528,15 @@ function onDocPointerMove(e) {
   // were); on release endDrag() recomputes the anchors and settle() flips the
   // class with a smooth transition instead of reverting instantly.
   state.left = clamp(drag.origLeft + dx, 0, Math.max(0, drag.vp.w - drag.w))
-  // v785：拖拽时就把"桌面端窗口控件带"排除在可移动范围外（顶边下限 = 叠层下沿）
   state.top = clampWidgetTop(drag.origTop + dy, Math.max(0, drag.vp.h - drag.h))
   express()
 }
 function onDocPointerUp(e) {
-  // 拦截鲸鱼区域内的 pointerup：防止下方元素（如文件行）监听 pointerup 穿透误触发
   try { if (isXjHit(e)) { e.preventDefault(); e.stopPropagation() } } catch (err) {}
   endDrag(e, true)
 }
 function onDocPointerCancel(e) { endDrag(e, false, true) }
 function onDocClickStopper(e) {
-  // 只在鲸鱼命中区域拦截 click（保持透明区 pass-through）。
   // 持久注册（不随 endDrag 移除）——click 在 pointerup 之后派发，
   // 若在 endDrag 移除会导致 click 穿透到下方元素（如误打开文件）。
   // 必须豁免挂件自身 UI：按钮/菜单/气泡/角色面板/裁剪/确认弹窗——
@@ -23073,10 +22580,7 @@ document.addEventListener('pointerdown', onDocPointerDown, true)
 document.addEventListener('click', onDocClickStopper, true)
 document.addEventListener('contextmenu', onDocContextMenu, true)
 
-// ===== 移动端触摸支持(v631) =====
-// 鲸鱼是 pointer-events:none 的穿透层,手指真正按到的其实是下层页面元素(通常是可滚动区),
 // 浏览器会把这次手势当成页面滚动 → 派发 pointercancel 掐断拖拽,表现为"手机上拖不动"。
-// 这里只在"触摸起点命中鲸鱼"的这一次手势上阻止滚动(非 passive 监听),让 pointer 事件得以持续;
 // 桌面鼠标不产生 touch 事件,原有 pointerdown/move/up 逻辑与透明区穿透完全不受影响。
 function widgetUiHit(target) {
   if (!target || !target.closest) return false
@@ -23088,15 +22592,14 @@ function widgetUiHit(target) {
     target.closest('.xj-custbtn') || target.closest('.xj-rolebtn') || target.closest('.xj-audiobtn') ||
     target.closest('.xj-roleimport') || target.closest('.xj-audioimport'))
 }
-var touchDrag = null // 正在接管滚动的触摸(仅"起点命中鲸鱼"的那一次手势)
-// —— 移动端长按唤出菜单(v632):仅当开启「隐藏菜单按钮」时生效,替代电脑端的右键唤出 ——
+var touchDrag = null
 var TOUCH_LONG_PRESS_MS = 1500
 var TOUCH_LONG_PRESS_SLOP = 10 // 位移超过该像素即视为拖拽,取消长按
 var touchStartPt = null
 var touchNowPt = null
 var touchLongPressTimer = null
 var longPressFiredAt = 0
-var touchEndedAt = 0 // 鲸鱼手势结束时刻(用于吞掉随之补发的原生 contextmenu)
+var touchEndedAt = 0
 function longPressRecent() { return longPressFiredAt > 0 && (Date.now() - longPressFiredAt) < 800 }
 function cancelTouchLongPress() {
   if (touchLongPressTimer) { clearTimeout(touchLongPressTimer); touchLongPressTimer = null }
@@ -23249,7 +22752,6 @@ function endDrag(e, clickAllowed, cancelled) {
   
   // clientX/clientY 常常是 0，而 endDrag 又是「按坐标收尾 + saveConfig() 落盘」——
   // 于是位移被算成"一口气拖到了 (0,0)"，归边判定吃进左上角，损坏锚点被写进 localStorage。
-  // 0.3.2 的「非法距离自愈」只治负数 / 超出视口，救不回这个**合法的 (0,0)**，所以必须在这里拦住。
   // 处理：取消的手势一律回到按下前的位置、并且**不落盘**（取消不该提交位置）。
   var noCoord = (!e || typeof e.clientX !== 'number' || typeof e.clientY !== 'number' ||
                  !isFinite(e.clientX) || !isFinite(e.clientY))
@@ -23271,7 +22773,6 @@ function endDrag(e, clickAllowed, cancelled) {
   var dx = e.clientX - drag.startX
   var dy = e.clientY - drag.startY
   var left = clamp(drag.origLeft + dx, 0, Math.max(0, drag.vp.w - drag.w))
-  // v785：落位计算也要先排除"窗口控件带"（否则吸附判定点会用到带内的 top）
   var top = clampWidgetTop(drag.origTop + dy, Math.max(0, drag.vp.h - drag.h))
   // 自定义吸附区（比例/绝对/关闭）。判定点：左右吸附/翻转 = 图像中心 x，
   // 下吸附 = 图像中心 y，上吸附 = 挂件盒中心 y。
@@ -23306,8 +22807,6 @@ function endDrag(e, clickAllowed, cancelled) {
   // 拖拽结束立即保存锚点位置（否则刷新/关闭后位置回退到上次改菜单时）
   saveConfig()
 }
-// 窗口尺寸变化时：自由位置的鲸鱼按相对边框锚点重算（保持离边距离，窗口恢复原状即回原位）；
-// 贴边吸附的鲸鱼走 settle()（保持贴边）
 function applyAnchorPos() {
   try {
     var a = JSON.parse(localStorage.getItem('xj-pos') || 'null')
@@ -23328,7 +22827,6 @@ function applyAnchorPos() {
     var l = a.hAnchor === 'left' ? hDist : vp.w - effectiveRightDist - w
     var t = a.vAnchor === 'top' ? vDist : vp.h - vDist - h
     state.left = clamp(l, 0, maxOffH)
-    // v785：锚点自愈/恢复也要排除"窗口控件带"（这条路径不一定紧跟 express，所以就地夹）
     state.top = clampWidgetTop(clamp(t, 0, maxOffV), maxOffV)
     state.h = a.hAnchor
     // 净距离直接还给 hOff/vOff：settle() 对锚定状态从偏移量重算，
@@ -23377,7 +22875,6 @@ loadBubbleCfg()
 //   （低频 + 2 秒去抖，不做轮询）。应用体与原启动链**完全同一份代码**，所以面板控件
 //   （总开关 / 总量滑杆 / 缩放 / 自动关闭等）都会跟着回填，不会出现"值变了界面没变"。
 function sizeCfgApply(d) {
-    // v794：启动就读一次版号（宿主 GET size.json 现在也带 versionLabel）
     //   ⇒ 菜单底部那行小字不必等余额请求成功，也就不会"刚启动时消失"
     try { if (d) setVersionLabel(d.versionLabel || d.version) } catch (err) {}
     if (d && typeof d.scale === 'number' && d.scale >= MIN_SCALE - 0.1 && d.scale <= MAX_SCALE + 0.1) {
@@ -23403,7 +22900,6 @@ function sizeCfgApply(d) {
         if (releaseAudio) releaseAudio.volume = soundVol
       } catch (err) {}
     }
-    // v753：音效总开关（configPayload 一直在写 sound 字段，但以前加载时被"音量>0"覆盖掉了 → 白存）
     if (d && typeof d.sound === 'boolean') {
       soundOn = d.sound
       try { soundToggle.checked = soundOn } catch (err) {}
@@ -23484,7 +22980,6 @@ function loadSizeCfg() {
     })
 }
 loadSizeCfg()
-// v865：低频补读（回到标签页 / 打开菜单时）—— 2 秒去抖，避免密集事件里反复请求
 var sizeCfgAt = 0
 function resyncSizeCfg() {
   try {
@@ -23502,7 +22997,6 @@ try {
 } catch (err) {}
 setInterval(function () { refresh(false); try { loadApiModels(null, true) } catch (err) {} }, REFRESH_MS)
 
-// —— 每轮对话消耗检测：轮询 last-turn.json，出现新 seq 时弹消耗金额泡泡 ——
 var LAST_TURN_URL = '/xiaojiang/last-turn.json'
 var lastCostSeq = 0
 var lastCostAligned = false
@@ -23533,14 +23027,13 @@ function pollWaitState() {
         if (!p || !p.kind) {
           // 挂起已解除：收起泡泡，并允许下一次挂起照常响
           waitSeenId = ''
-          waitPendingId = '' // v777：挂起解除 ⇒ "被点掉"的标记一并作废（下一次挂起照常冒泡）
+          waitPendingId = ''
           waitDismissedId = ''
           if (typeof hideWaitBubble === 'function') hideWaitBubble()
           return
         }
         var kind = p.kind === 'approval' ? 'approval' : 'question'
         var ev = waitEventCfg(kind)
-        // v777：这条挂起已经被用户点掉了 ⇒ 不再自动弹回（但仍然照常响铃判定与去重；回答/批准后
         // 上面的 !p 分支会把标记清掉，所以"下一次新的提问/授权"照常冒泡）。
         waitPendingId = String(p.id || '')
         if (waitPendingId && waitPendingId === waitDismissedId) {
@@ -23548,12 +23041,10 @@ function pollWaitState() {
         } else {
           if (ev.bubbleOn !== false && typeof showWaitBubble === 'function') showWaitBubble(kind, p)
         }
-        // v771：**每秒都把泡泡与宿主的挂起状态对齐一次**（showWaitBubble 幂等：同类直接返回 false，
         // 不会重渲染）。旧实现只在"新 id"时才调显示，于是一旦出现瞬时不同步（换类型 / 泡泡被别的
         // 场景顶掉 / 某次渲染失败），泡泡就会卡在那个状态再也回不来 —— 这正是真机那次卡死的另一半原因。
         // 现在任何不同步都会在 1 秒内自愈：该换内容就换、该收就收（收在下面 !p 分支）。
         // 门控照旧：该事件的「冒泡提示」关掉就不冒泡（与声音各自独立判）。
-        // v777：显示那一步已上移到"被点掉的挂起"判定里（见上面的 waitDismissedId 分支），这里不再重复调用。
         // 声音：同一个未回答的挂起只响一次（刷新页面也不重复响）
         var key = kind + ':' + String(p.id || '')
         var remembered = ''
@@ -23563,7 +23054,6 @@ function pollWaitState() {
         try { localStorage.setItem(WAIT_SOUND_KEY, key) } catch (err) {}
         var on = ev.on !== false
         var sel = ev.sel || ''
-        // v762：音效行新增的「是否播这个音效」开关（events.<kind>.soundOn，缺省视为开）。
         // 门控 = 该事件总开关 on + 选了音效 sel（下拉已无「静音」，正常不为空）+ soundOn。
         // 任务结束音的播放判定不在这里，仍读既有的 usageSet.taskEnd.on（见 playTaskEndSound）。
         if (on && sel && ev.soundOn !== false) playBindingSound({ on: true, sel: sel }, ev)

@@ -49,3 +49,7 @@ npm test
 - `xiaojiang_open_widget`：打开小江挂件设置页并返回首屏快照。
 - `xiaojiang_balance_status`：查询 5 小时/本周额度、今日词元统计与挂件状态。
 - `xiaojiang_http_bridge`：仅供设置页通过 MCP 桥接 `/xiaojiang/*` 路由。
+
+## 许可证
+
+本项目采用 **MIT + NO CLAUDE License (MITNC-1.0)**（SPDX: `LicenseRef-MITNC-1.0`），完整条款见 [LICENSE](LICENSE)。

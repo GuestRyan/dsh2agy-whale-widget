@@ -39,6 +39,11 @@ test('11 张内置皮肤均为 WebP、音效库统一 00–06 且旧冗余文件
   assert.equal(fs.existsSync(path.join(ROOT, 'lib', 'global-window-host.mjs')), false)
   assert.equal(fs.existsSync(path.join(ROOT, 'lib', 'quota-auto-resume.mjs')), false)
   assert.equal(fs.existsSync(path.join(ROOT, 'lib', 'antigravity-pricing.mjs')), false)
+  const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8')
+  assert.ok(license.includes('MIT + NO CLAUDE License (MITNC-1.0)'))
+  assert.ok(license.includes('LicenseRef-MITNC-1.0'))
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  assert.equal(pkg.license, 'LicenseRef-MITNC-1.0')
 })
 
 test('quota 冷却边界、词元格式化、Orchestrator 活动模型与无定价估算', () => {
