@@ -20,8 +20,8 @@
 
 ## 核心特性
 
-1. **全窗口全局悬浮小江挂件与底部三色纯数值栏（每 30 秒自动刷新）**
-   - 通过内置常驻 Sidecar（`sidecars/whale/`，后台守护无独立侧边栏视图）与 `DevToolsActivePort` 自动挂载到 Antigravity 主窗口与各工作区窗口右下角，每 30 秒自动刷新一次额度与词元消耗，支持拖拽、气泡弹窗、音效与菜单设置。
+1. **全窗口全局悬浮小江挂件与底部三色纯数值栏（每 30 秒自动刷新，点击调用官方接口强刷）**
+   - 通过内置常驻 Sidecar（`sidecars/whale/`，后台守护无独立侧边栏视图）与 `DevToolsActivePort` 自动挂载到 Antigravity 主窗口与各工作区窗口右下角，每 30 秒自动刷新一次额度与词元消耗；点击挂件角色或底部状态栏会通过官方 `cloudCodeService.retrieveUserQuotaSummary(true)`（回退直调 Language Server `RetrieveUserQuotaSummary({ forceRefresh: true })`）主动强刷一次额度，默认 `15s` 冷却（`0–300` 秒可在挂件菜单与控制面板修改，持久化于 `overlay-settings.json` 的 `clickRefreshCooldownSec`）。支持拖拽、气泡弹窗、音效与菜单设置。
    - **侧栏托管约束**：未安装 `dsh2agy-native-panels` 时不显示独立侧边栏设置入口（可通过挂件 `☰` 菜单设置或对话调用 `whale_open_widget`）；安装 `dsh2agy-native-panels` 后由宿主统一托管左侧边栏面板并应用 `TCB_Style_S1` 规范与离线 Google Sans Flex 字体。
      - 第 1 行：`5小时 [百分比]`
      - 第 2 行：`本周 [百分比]`
