@@ -270,7 +270,7 @@ test('全皮肤锚点、猫骑江联动切锚点、左贴边防倒字 CSS 与动
   // default + 临时猫骑江联动
   r.sandbox.dshwPilotCatActive = true
   r.run('dshwSyncHairpin()')
-  assert.equal(r.sandbox.dshwHairpinEl.style.left, '52.8%')
+  assert.equal(r.sandbox.dshwHairpinEl.style.left, '37%')
   assert.equal(r.sandbox.dshwHairpinEl.style.top, '20%')
   assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-role'), 'cat_ride_jiang')
 
@@ -474,4 +474,48 @@ test('客户端 Orchestrator 动态切换：空闲戴 Plan，工作期拉取 Wor
   r.run('dshwSyncHairpin()')
   assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-element'), '')
   assert.equal(r.sandbox.dshwHairpinEl.classList.contains('is-visible'), false)
+})
+
+test('猫骑江 3:4 正常尺寸 CSS、发夹比例、命中盒、菜单定位与角色类切换', () => {
+  const body = buildAdaptedWhaleWidgetBody()
+  assert.ok(body.includes('.dshwv-root.dshwv-role-cat .dshwv-img{height:79.27% !important}'))
+  assert.ok(body.includes('.dshwv-root.dshwv-role-cat .dshwv-hairpin-layer{height:79.27% !important}'))
+  assert.ok(body.includes('.dshwv-root.dshwv-role-cat .dshwv-menu-btn{top:calc(var(--dshw-base) * 0.2073 + 4px) !important}'))
+  assert.ok(body.includes('.dshwv-root.dshwv-role-cat .dshwv-pop{top:calc(var(--dshw-base) * -0.14) !important}'))
+  assert.ok(body.includes('Math.round(610 * 4 / 3)'))
+  assert.ok(body.includes('img.getBoundingClientRect'))
+  assert.ok(body.includes("cat_ride_jiang: { left: 37, top: 20, rotate: -14, scale: 0.96 }"))
+
+  const catCssSlice = body.slice(
+    body.indexOf('.dshwv-root.dshwv-role-cat .dshwv-img{'),
+    body.indexOf('.dshwv-root.dshwv-role-cat .dshwv-pop{') + 90,
+  )
+  assert.doesNotMatch(catCssSlice, /transition\s*:\s*all\b/i)
+  assert.doesNotMatch(catCssSlice, /scale\(\s*0\s*\)/i)
+  assert.doesNotMatch(catCssSlice, /ease-in\b/i)
+
+  const fnStart = body.indexOf('function dshwIsCatSprite(url)')
+  const fnEnd = body.indexOf('function dshwSetSprite(url, force)')
+  assert.ok(fnStart >= 0 && fnEnd > fnStart)
+  const rootEl = makeMockEl('div')
+  const ctx = vm.createContext({
+    root: rootEl,
+    dshwLogicalSpriteUrl: '/dsh-whale/image.png',
+    dshwEffectiveHairpinRoleId: () => 'default',
+  })
+  vm.runInContext(body.slice(fnStart, fnEnd), ctx)
+
+  assert.equal(vm.runInContext("dshwSyncSpriteLayout('/dsh-whale/role-image.png?id=cat_ride_jiang')", ctx), true)
+  assert.equal(rootEl.classList.contains('dshwv-role-cat'), true)
+
+  assert.equal(vm.runInContext("dshwSyncSpriteLayout('/dsh-whale/role-image.png?id=yo')", ctx), false)
+  assert.equal(rootEl.classList.contains('dshwv-role-cat'), false)
+
+  ctx.dshwEffectiveHairpinRoleId = () => 'cat_ride_jiang'
+  assert.equal(vm.runInContext("dshwSyncSpriteLayout('/dsh-whale/image.png')", ctx), true)
+  assert.equal(rootEl.classList.contains('dshwv-role-cat'), true)
+
+  ctx.dshwEffectiveHairpinRoleId = () => 'default'
+  assert.equal(vm.runInContext("dshwSyncSpriteLayout('/dsh-whale/image.png')", ctx), false)
+  assert.equal(rootEl.classList.contains('dshwv-role-cat'), false)
 })
