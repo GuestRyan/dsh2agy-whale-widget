@@ -3,188 +3,406 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>小江挂件设置</title>
+<title>小江挂件 v1.0.0</title>
 <style>
-  :root{
-    color-scheme:dark;
-    --font-sans:"Google Sans Flex","Noto Sans SC","Microsoft YaHei UI",sans-serif;
-    --ease-out:cubic-bezier(0.23,1,0.32,1);
-    --x-bg:#0b0f17;
-    --text:#e6edf3;
-    --muted:#8b95a5;
-    --mood-accent:#60a5fa;
-    --mood-accent-soft:rgba(96,165,250,0.16);
-    --mood-rim:rgba(255,255,255,0.14);
-    --glass-card:linear-gradient(180deg,rgba(22,29,41,0.90),rgba(14,19,28,0.93));
-    --glass-card-border:rgba(255,255,255,0.09);
-    --glass-card-shadow:0 6px 24px rgba(0,0,0,0.38),inset 0 1px 0 var(--mood-rim);
-    --input-bg:rgba(12,16,24,0.74);
-    --input-border:rgba(255,255,255,0.12);
-    --ok:#3fb950;
-    --danger:#f85149;
+  :root {
+    color-scheme: dark;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --x-bg: var(--color-background-primary, #0b0f17);
+    --text: var(--color-text-primary, #e6edf3);
+    --muted: var(--color-text-secondary, #8b95a5);
+    --mood-rim: rgba(255, 255, 255, 0.14);
+    --mood-accent: #60a5fa;
+    --mood-accent-soft: rgba(96, 165, 250, 0.16);
+    --mood-btn-bg: linear-gradient(180deg, #3b82f6, #2563eb);
+    --mood-glow: 0 6px 20px rgba(59, 130, 246, 0.32);
+    --glass-rail: rgba(17, 24, 39, 0.72);
+    --glass-rail-border: rgba(255, 255, 255, 0.10);
+    --glass-rail-shadow: 0 12px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 var(--mood-rim);
+    --glass-card: linear-gradient(180deg, rgba(22, 29, 41, 0.90), rgba(14, 19, 28, 0.93));
+    --glass-card-border: rgba(255, 255, 255, 0.09);
+    --glass-card-shadow: 0 6px 24px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--mood-rim);
+    --input-bg: rgba(12, 16, 24, 0.74);
+    --input-border: rgba(255, 255, 255, 0.10);
+    --pt-font-sans: var(--font-sans, "Google Sans Flex Variable", "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif);
+    --ok: #3fb950;
+    --warn: #f59e0b;
+    --danger: #f85149;
   }
-  html[data-theme="light"]{
-    color-scheme:light;
-    --x-bg:#f1f5fb;
-    --text:#161c26;
-    --muted:#61728a;
-    --mood-accent:#2563eb;
-    --mood-accent-soft:rgba(37,99,235,0.12);
-    --mood-rim:rgba(255,255,255,0.84);
-    --glass-card:linear-gradient(180deg,rgba(255,255,255,0.94),rgba(246,249,255,0.88));
-    --glass-card-border:rgba(15,23,42,0.09);
-    --glass-card-shadow:0 6px 20px rgba(15,23,42,0.07),inset 0 1px 0 var(--mood-rim);
-    --input-bg:rgba(255,255,255,0.88);
-    --input-border:rgba(15,23,42,0.12);
+  html[data-theme="light"] {
+    color-scheme: light;
+    --x-bg: var(--color-background-primary, #f1f5fb);
+    --text: var(--color-text-primary, #161c26);
+    --muted: var(--color-text-secondary, #61728a);
+    --mood-rim: rgba(255, 255, 255, 0.84);
+    --mood-accent: #2563eb;
+    --mood-accent-soft: rgba(37, 99, 235, 0.12);
+    --glass-rail: rgba(255, 255, 255, 0.84);
+    --glass-rail-border: rgba(15, 23, 42, 0.09);
+    --glass-rail-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), inset 0 1px 0 var(--mood-rim);
+    --glass-card: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(246, 249, 255, 0.88));
+    --glass-card-border: rgba(15, 23, 42, 0.09);
+    --glass-card-shadow: 0 6px 20px rgba(15, 23, 42, 0.07), inset 0 1px 0 var(--mood-rim);
+    --input-bg: rgba(255, 255, 255, 0.88);
+    --input-border: rgba(15, 23, 42, 0.12);
   }
-  *{box-sizing:border-box;}
-  html,body{margin:0;padding:0;background:var(--x-bg);color:var(--text);font-family:var(--font-sans);font-synthesis:none;font-size:13px;line-height:1.5;}
-  .xj-shell{max-width:780px;margin:0 auto;padding:16px 18px 28px;display:flex;flex-direction:column;gap:14px;}
-  .xj-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:var(--glass-card);border:1px solid var(--glass-card-border);box-shadow:var(--glass-card-shadow);}
-  .xj-brand{display:flex;align-items:center;gap:10px;min-width:0;}
-  .xj-title{font-size:15px;font-weight:600;margin:0;white-space:nowrap;}
-  .xj-pill{padding:3px 10px;border-radius:9999px;font-size:12px;font-variant-numeric:tabular-nums;background:var(--mood-accent-soft);color:var(--mood-accent);border:1px solid color-mix(in srgb,var(--mood-accent) 32%,transparent);white-space:nowrap;}
-  .xj-card{padding:15px 17px;border-radius:12px;background:var(--glass-card);border:1px solid var(--glass-card-border);box-shadow:var(--glass-card-shadow);display:flex;flex-direction:column;gap:11px;backdrop-filter:none;}
-  .xj-card-title{margin:0;font-size:13.5px;font-weight:600;}
-  .xj-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
-  .xj-label{font-size:13px;font-weight:500;}
-  .xj-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-  .xj-btn{height:30px;padding:0 11px;border-radius:8px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:transform 140ms var(--ease-out),border-color 140ms var(--ease-out),background-color 140ms var(--ease-out);}
-  .xj-btn:hover:not(:disabled){transform:translateY(-1px);border-color:var(--mood-accent);}
-  .xj-btn:active:not(:disabled){transform:scale(0.97);}
-  .xj-btn:disabled{opacity:0.48;cursor:not-allowed;}
-  .xj-btn-primary{background:linear-gradient(180deg,#3b82f6,#2563eb);border-color:rgba(96,165,250,0.65);color:#fff;}
-  .xj-btn-danger{color:#fca5a5;border-color:rgba(248,113,113,0.34);}
-  html[data-theme="light"] .xj-btn-danger{color:#be123c;}
-  .xj-input,.xj-select{height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12.5px;}
-  .xj-input[type="number"]{width:84px;font-variant-numeric:tabular-nums;}
-  .xj-tabs{display:flex;flex-wrap:wrap;gap:6px;}
-  .xj-tab{height:28px;padding:0 11px;border-radius:9999px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12px;cursor:pointer;transition:background-color 140ms var(--ease-out),border-color 140ms var(--ease-out);}
-  .xj-tab.is-active{background:var(--mood-accent-soft);border-color:var(--mood-accent);font-weight:600;}
-  .xj-switch{position:relative;display:inline-flex;align-items:center;width:40px;height:22px;cursor:pointer;}
-  .xj-switch input{position:absolute;opacity:0;width:0;height:0;}
-  .xj-track{position:relative;width:40px;height:22px;border-radius:9999px;background:rgba(148,163,184,0.28);border:1px solid var(--input-border);transition:background-color 160ms var(--ease-out);}
-  .xj-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:9999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.3);transition:transform 180ms var(--ease-out);}
-  .xj-switch input:checked + .xj-track{background:var(--mood-accent);}
-  .xj-switch input:checked + .xj-track .xj-thumb{transform:translateX(18px);}
-  .xj-list{display:flex;flex-direction:column;gap:6px;}
-  .xj-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:var(--input-bg);border:1px solid var(--input-border);}
-  .xj-toast{position:fixed;right:16px;bottom:16px;padding:7px 12px;border-radius:9px;background:rgba(20,26,36,0.94);color:#e6edf3;border:1px solid var(--mood-accent);font-size:12px;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out);}
-  .xj-toast.is-show{opacity:1;transform:translateY(0);}
-  .xj-hidden{display:none;}
-  @media (prefers-reduced-motion:reduce){.xj-btn,.xj-tab,.xj-track,.xj-thumb,.xj-toast{transition:none!important;}}
+  * {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+  }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 540px;
+    overflow: hidden;
+    background: var(--x-bg);
+    color: var(--text);
+    font-family: var(--pt-font-sans);
+    font-synthesis: none;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .agy-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100vh;
+    min-height: 540px;
+    position: relative;
+    background: transparent;
+  }
+  .agy-toolbar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 20px;
+    background: var(--glass-rail);
+    border-bottom: 1px solid var(--glass-rail-border);
+    box-shadow: var(--glass-rail-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+  }
+  .agy-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+  }
+  .agy-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .agy-pill {
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 9999px;
+    padding: 2px 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  .agy-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .agy-btn {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  }
+  .agy-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: var(--mood-accent);
+  }
+  .agy-btn:active:not(:disabled) { transform: scale(0.97); }
+  .agy-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .agy-btn-primary {
+    background: var(--mood-btn-bg);
+    border-color: rgba(96, 165, 250, 0.65);
+    color: #ffffff;
+    box-shadow: var(--mood-glow);
+  }
+  .agy-stage {
+    position: relative;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 16px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .agy-guide {
+    padding: 12px 15px;
+    border-radius: 12px;
+    background: var(--glass-card);
+    border: 1px solid var(--glass-card-border);
+    box-shadow: var(--glass-card-shadow);
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.55;
+    backdrop-filter: none;
+  }
+  .agy-guide strong { color: var(--text); margin-right: 6px; }
+  .agy-settings-panel {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--glass-card);
+    border: 1px solid var(--glass-card-border);
+    box-shadow: var(--glass-card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    backdrop-filter: none;
+  }
+  .agy-settings-panel[hidden] { display: none; }
+  .agy-settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--glass-card-border);
+  }
+  .agy-settings-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .agy-settings-body { display: flex; flex-direction: column; gap: 11px; }
+  .agy-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .agy-settings-label { font-size: 13px; font-weight: 500; color: var(--text); }
+  .agy-settings-hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .agy-skin-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .agy-skin-tab {
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 9999px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  }
+  .agy-skin-tab.is-active {
+    background: var(--mood-accent-soft);
+    border-color: var(--mood-accent);
+    color: var(--mood-accent);
+    font-weight: 600;
+  }
+  .agy-number {
+    width: 68px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 12.5px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .agy-scale-wrap { display: inline-flex; align-items: center; gap: 8px; }
+  .agy-scale-val { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  .agy-note-card {
+    padding: 12px 15px;
+    border-radius: 12px;
+    background: var(--glass-card);
+    border: 1px solid var(--glass-card-border);
+    box-shadow: var(--glass-card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    backdrop-filter: none;
+  }
+  .agy-note-card strong { color: var(--text); font-size: 12.5px; }
+  #root { position: relative; min-height: 220px; flex: 1 1 auto; }
+  .agy-toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 40;
+    padding: 7px 12px;
+    border-radius: 9px;
+    background: rgba(20, 26, 36, 0.94);
+    color: #e6edf3;
+    border: 1px solid var(--mood-accent);
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(6px);
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+  }
+  .agy-toast.is-show { opacity: 1; transform: translateY(0); }
+  @media (prefers-reduced-motion: reduce) {
+    .agy-btn, .agy-skin-tab, .agy-toast { transition: none !important; }
+  }
 </style>
 </head>
 <body>
-<div class="xj-shell">
-  <header class="xj-topbar">
-    <div class="xj-brand">
-      <h1 class="xj-title">小江挂件 <small style="opacity:.65;font-weight:500">v1.0.0</small></h1>
-      <span id="status-pill" class="xj-pill">5小时 --% · 本周 --% · 今日 0词元</span>
-    </div>
-    <div class="xj-actions">
-      <button id="btn-unit" class="xj-btn" type="button">单位：词元</button>
-      <button id="btn-refresh" class="xj-btn xj-btn-primary" type="button">刷新额度</button>
-    </div>
-  </header>
-
-  <section class="xj-card">
-    <h2 class="xj-card-title">基础与互动</h2>
-    <div class="xj-row">
-      <label class="xj-label" for="sw-overlay">全局悬浮显示</label>
-      <label class="xj-switch"><input id="sw-overlay" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="sw-linked">猫骑江联动皮肤</label>
-      <label class="xj-switch"><input id="sw-linked" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="sw-hairpin">Gemini 模型元素发夹</label>
-      <label class="xj-switch"><input id="sw-hairpin" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="inp-cooldown">点击强刷冷却（0–300 秒）</label>
-      <input id="inp-cooldown" class="xj-input" type="number" min="0" max="300" value="15" />
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="inp-scale">挂件缩放比例</label>
-      <div class="xj-actions">
-        <input id="inp-scale" type="range" min="0.5" max="2.0" step="0.05" value="1" />
-        <span id="scale-val" style="min-width:38px;text-align:right;font-variant-numeric:tabular-nums">1.00×</span>
+  <div class="agy-shell">
+    <header class="agy-toolbar">
+      <div class="agy-brand">
+        <span class="agy-title">小江挂件 v1.0.0</span>
+        <span id="agy-status-pill" class="agy-pill">5小时 --% / 本周 --% / 今日 0词元</span>
       </div>
-    </div>
-  </section>
-
-  <section class="xj-card">
-    <div class="xj-row">
-      <h2 class="xj-card-title">角色皮肤</h2>
-      <div class="xj-actions">
-        <input id="file-role" class="xj-hidden" type="file" accept="image/webp,image/png,image/gif" />
-        <button id="btn-upload-role" class="xj-btn" type="button">上传皮肤</button>
+      <div class="agy-actions">
+        <button id="agy-unit-btn" class="agy-btn" type="button">单位：词元</button>
+        <button id="agy-global-btn" class="agy-btn" type="button">全局悬浮：开</button>
+        <button id="agy-refresh-btn" class="agy-btn" type="button">刷新额度</button>
+        <button id="agy-menu-btn" class="agy-btn agy-btn-primary" type="button">设置 / 皮肤</button>
+        <button id="agy-send-btn" class="agy-btn" type="button" style="display:none">发送摘要到对话</button>
       </div>
-    </div>
-    <div id="role-tabs" class="xj-tabs"></div>
-  </section>
-
-  <section class="xj-card">
-    <div class="xj-row">
-      <h2 class="xj-card-title">音效（内置：默认）</h2>
-      <label class="xj-switch"><input id="sw-sound" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="sel-sound">当前音效</label>
-      <div class="xj-actions">
-        <select id="sel-sound" class="xj-select"></select>
-        <input id="file-sound" class="xj-hidden" type="file" accept="audio/mpeg,audio/wav,audio/ogg" />
-        <button id="btn-upload-sound" class="xj-btn" type="button">上传自定义音效</button>
+    </header>
+    <main class="agy-stage">
+      <div class="agy-guide">
+        <strong>交互说明</strong>
+        全局悬浮开启时仅在桌面窗口右下角显示 1 个完整小江挂件（含常驻思考泡泡、5 帧自动表情、透明穿透与滚轮穿透）。右键点击挂件或点击挂件右上角 ☰ 菜单，可调整<strong>大小、角色置顶与裁剪导入、泡泡框与内容编辑器、音效与音频裁剪、避让滚动条、吸附与翻转、资源管理</strong>；关闭全局悬浮时，下方舞台会自动载入同款完整挂件供预览与操作。
       </div>
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="inp-vol">音量</label>
-      <input id="inp-vol" type="range" min="0" max="1" step="0.05" value="0.9" />
-    </div>
-    <div id="custom-audio-list" class="xj-list"></div>
-  </section>
-
-  <section class="xj-card">
-    <div class="xj-row">
-      <h2 class="xj-card-title">气泡自定义</h2>
-      <label class="xj-switch"><input id="sw-bubble" type="checkbox" checked><span class="xj-track"><span class="xj-thumb"></span></span></label>
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="inp-btitle">标题</label>
-      <input id="inp-btitle" class="xj-input" maxlength="60" placeholder="Gemini 5h / 周额度" />
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="inp-bnote">自定义备注</label>
-      <input id="inp-bnote" class="xj-input" maxlength="140" placeholder="可选提示文字" />
-    </div>
-    <div class="xj-row">
-      <label class="xj-label" for="sel-bimg">气泡配图</label>
-      <div class="xj-actions">
-        <select id="sel-bimg" class="xj-select"><option value="">无配图</option></select>
-        <input id="file-bimg" class="xj-hidden" type="file" accept="image/webp,image/png,image/gif" />
-        <button id="btn-upload-bimg" class="xj-btn" type="button">上传配图</button>
-        <button id="btn-save-bubble" class="xj-btn xj-btn-primary" type="button">保存气泡</button>
+      <section id="agy-settings-panel" class="agy-settings-panel" hidden>
+        <div class="agy-settings-head">
+          <span class="agy-settings-title">挂件设置与角色皮肤</span>
+          <button id="agy-settings-close" class="agy-btn" type="button">收起</button>
+        </div>
+        <div class="agy-settings-body">
+          <div class="agy-settings-row">
+            <div>
+              <div class="agy-settings-label">角色皮肤</div>
+              <div id="agy-role-hint" class="agy-settings-hint">全局悬浮挂件与本页状态共用此皮肤选择</div>
+            </div>
+            <div id="agy-role-list" class="agy-skin-tabs" role="group" aria-label="角色皮肤"></div>
+          </div>
+          <div class="agy-settings-row">
+            <div>
+              <div class="agy-settings-label">挂件大小（与右键菜单同步）</div>
+              <div class="agy-settings-hint">范围 0.45× – 2.20×，默认 1.00×</div>
+            </div>
+            <div class="agy-scale-wrap">
+              <input id="agy-scale-input" type="range" min="0.45" max="2.2" step="0.05" value="1" />
+              <span id="agy-scale-val" class="agy-scale-val">1.00×</span>
+            </div>
+          </div>
+          <div class="agy-settings-row">
+            <div>
+              <div class="agy-settings-label">临时切换联动皮肤</div>
+              <div id="agy-linked-skin-note" class="agy-settings-hint">当前皮肤为「默认」且通过原生面板事件总线收到派单活跃时，临时切换为「猫骑江」</div>
+            </div>
+            <button id="agy-linked-skin-btn" class="agy-btn" type="button">已开启</button>
+          </div>
+          <div class="agy-settings-row">
+            <div>
+              <div class="agy-settings-label">Gemini 模型发夹</div>
+              <div class="agy-settings-hint">仅 Gemini 模型生效，按角色原锚点佩戴 96×44 元素符号 BB 发夹（支持 Orchestrator）</div>
+            </div>
+            <button id="agy-hairpin-btn" class="agy-btn" type="button">已开启</button>
+          </div>
+          <div class="agy-settings-row">
+            <div>
+              <div class="agy-settings-label">点击刷新冷却</div>
+              <div class="agy-settings-hint">设为 0 秒可关闭点击强刷冷却</div>
+            </div>
+            <div style="display:inline-flex;align-items:center;gap:6px">
+              <input id="agy-click-cooldown-input" class="agy-number" type="number" min="0" max="300" step="1" value="15" aria-label="点击刷新冷却秒数" />
+              <span style="font-size:12px;color:var(--muted)">秒</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="agy-note-card">
+        <strong>内置素材说明</strong>
+        <span>皮肤采用 11 张高质量 RGBA WebP（默认 5 帧、yo 5 帧、猫骑江 1 帧）；内置音效仅保留「默认」（原音效 1），支持自定义音频裁剪、音效组与自定义气泡配图上传管理。</span>
       </div>
-    </div>
-    <div id="custom-bimg-list" class="xj-list"></div>
-  </section>
-</div>
-<div id="toast" class="xj-toast" role="status"></div>
-
+      <div id="root" aria-hidden="true"><div data-composer-input="true"></div></div>
+    </main>
+  </div>
+  <div id="agy-toast" class="agy-toast" role="status"></div>
 <script>
-(function(){
+(function () {
   'use strict';
-  var seq = 0, pending = new Map(), initialized = false;
-  var state = { tokenUnit: 'zh', roles: [], selectedRole: 'default', audio: {}, bubble: {}, bubbleImgs: [] };
+  var seq = 0;
+  var pending = new Map();
+  var initialized = false;
+  var canSendMessage = false;
+  var state = {
+    globalOverlay: true,
+    linkedSkinAutoSwitch: true,
+    modelHairpin: true,
+    clickRefreshCooldownSec: 15,
+    tokenUnit: 'zh',
+    selectedRole: 'default',
+    roles: [],
+    scale: 1,
+    latestBalance: null,
+    pilotStatus: null,
+    connectedCount: 0,
+  };
+
+  var pillEl = document.getElementById('agy-status-pill');
+  var unitBtn = document.getElementById('agy-unit-btn');
+  var globalBtn = document.getElementById('agy-global-btn');
+  var refreshBtn = document.getElementById('agy-refresh-btn');
+  var menuBtn = document.getElementById('agy-menu-btn');
+  var sendBtn = document.getElementById('agy-send-btn');
+  var settingsPanel = document.getElementById('agy-settings-panel');
+  var settingsCloseBtn = document.getElementById('agy-settings-close');
+  var roleListEl = document.getElementById('agy-role-list');
+  var roleHintEl = document.getElementById('agy-role-hint');
+  var linkedBtn = document.getElementById('agy-linked-skin-btn');
+  var linkedNoteEl = document.getElementById('agy-linked-skin-note');
+  var hairpinBtn = document.getElementById('agy-hairpin-btn');
+  var cooldownInput = document.getElementById('agy-click-cooldown-input');
+  var scaleInput = document.getElementById('agy-scale-input');
+  var scaleValEl = document.getElementById('agy-scale-val');
+  var toastEl = document.getElementById('agy-toast');
 
   function toast(msg) {
-    var el = document.getElementById('toast');
-    el.textContent = String(msg || '');
-    el.classList.add('is-show');
+    if (!toastEl) return;
+    toastEl.textContent = String(msg || '');
+    toastEl.classList.add('is-show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(function(){ el.classList.remove('is-show'); }, 2200);
+    toast._t = setTimeout(function () { toastEl.classList.remove('is-show'); }, 2200);
+  }
+
+  function normCooldown(v) {
+    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return 15;
+    var n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(300, Math.round(n))) : 15;
   }
 
   function applyTheme(t) {
@@ -201,257 +419,347 @@
   }
 
   function rpcRequest(method, params) {
-    return new Promise(function(resolve, reject){
+    return new Promise(function (resolve, reject) {
       var id = ++seq;
-      var timer = setTimeout(function(){
+      var timer = setTimeout(function () {
         pending.delete(id);
         reject(new Error('RPC timeout: ' + method));
-      }, 10000);
+      }, 15000);
       pending.set(id, { resolve: resolve, reject: reject, timer: timer });
       postRpc({ jsonrpc: '2.0', id: id, method: method, params: params || {} });
     });
   }
 
-  async function bridgeCall(method, url, body) {
-    if (window.parent && window.parent !== window && initialized) {
-      var res = await rpcRequest('tools/call', {
-        name: 'xiaojiang_http_bridge',
-        arguments: { method: method, url: url, body: body ? JSON.stringify(body) : '' }
-      });
-      var sc = res && res.structuredContent;
-      if (sc && typeof sc.bodyText === 'string') return JSON.parse(sc.bodyText || '{}');
-      var txt = res && res.content && res.content[0] && res.content[0].text;
-      return txt ? JSON.parse(txt) : {};
+  function makeResponseFromPayload(payload) {
+    var status = Number(payload && payload.status) || 200;
+    var headers = new Headers((payload && payload.headers) || {});
+    var bytes;
+    if (payload && payload.isBinary) {
+      var bin = atob(payload.bodyBase64 || '');
+      bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    } else {
+      bytes = new TextEncoder().encode(String((payload && payload.bodyText) || ''));
     }
-    var r = await fetch(url, {
-      method: method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-      cache: 'no-store'
-    });
-    return r.json();
+    return new Response(status === 204 || status === 304 ? null : bytes, { status: status, headers: headers });
   }
+
+  var nativeFetch = window.fetch.bind(window);
+
+  function toBridgeUrl(raw) {
+    var s = String(raw || '');
+    var idx = s.indexOf('/dsh-whale/');
+    if (idx >= 0) return s.slice(idx);
+    var xIdx = s.indexOf('/xiaojiang/');
+    if (xIdx >= 0) return s.slice(xIdx);
+    return null;
+  }
+
+  async function bridgeFetch(rawUrl, init) {
+    var rel = toBridgeUrl(rawUrl);
+    if (!rel || !(window.parent && window.parent !== window && initialized)) {
+      return nativeFetch(rawUrl, init);
+    }
+    var method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
+    var body = '';
+    if (init && init.body !== undefined && init.body !== null) {
+      body = typeof init.body === 'string' ? init.body : String(init.body);
+    }
+    var res = await rpcRequest('tools/call', {
+      name: 'xiaojiang_http_bridge',
+      arguments: { method: method, url: rel, body: body },
+    });
+    var sc = res && res.structuredContent;
+    if (sc && typeof sc === 'object' && ('status' in sc || 'bodyText' in sc || 'bodyBase64' in sc)) {
+      return makeResponseFromPayload(sc);
+    }
+    var txt = res && res.content && res.content[0] && res.content[0].text;
+    return makeResponseFromPayload({ status: 200, headers: { 'content-type': 'application/json; charset=utf-8' }, isBinary: false, bodyText: txt || '{}' });
+  }
+
+  async function bridgeJson(url, init) {
+    var r = await bridgeFetch(url, init);
+    return r.json().catch(function () { return null; });
+  }
+
+  // Intercept /dsh-whale/* and /xiaojiang/* fetches so embedded widget-core.js works inside the sandbox iframe.
+  window.fetch = function (input, init) {
+    var raw = typeof input === 'string' ? input : (input && input.url) || '';
+    if (toBridgeUrl(raw)) return bridgeFetch(raw, init);
+    return nativeFetch(input, init);
+  };
 
   function paintBalance(bal) {
     if (!bal) return;
+    state.latestBalance = bal;
     var q = bal.antigravityQuota;
-    var h5 = q && q.gemini && q.gemini.h5 && q.gemini.h5.remainingPct != null ? q.gemini.h5.remainingPct.toFixed(1) + '%' : '--%';
-    var wk = q && q.gemini && q.gemini.weekly && q.gemini.weekly.remainingPct != null ? q.gemini.weekly.remainingPct.toFixed(1) + '%' : '--%';
-    if (bal.tokenUnit) state.tokenUnit = bal.tokenUnit;
+    var h5 = q && q.gemini && q.gemini.h5 && q.gemini.h5.remainingPct != null ? Number(q.gemini.h5.remainingPct).toFixed(1) + '%' : '--%';
+    var wk = q && q.gemini && q.gemini.weekly && q.gemini.weekly.remainingPct != null ? Number(q.gemini.weekly.remainingPct).toFixed(1) + '%' : '--%';
+    if (bal.tokenUnit === 'en' || bal.tokenUnit === 'zh') state.tokenUnit = bal.tokenUnit;
     var tok = bal.todayTokensFormatted || (state.tokenUnit === 'en' ? '0toks' : '0词元');
-    document.getElementById('status-pill').textContent = '5小时 ' + h5 + ' · 本周 ' + wk + ' · 今日 ' + tok;
-    document.getElementById('btn-unit').textContent = state.tokenUnit === 'en' ? '单位：K/M/B toks' : '单位：词元';
+    if (pillEl) pillEl.textContent = '5小时 ' + h5 + ' / 本周 ' + wk + ' / 今日 ' + tok;
+    if (unitBtn) unitBtn.textContent = state.tokenUnit === 'en' ? '单位：K/M/B toks' : '单位：词元';
+    if (bal.selectedRole) state.selectedRole = bal.selectedRole;
+    if (bal.pilotDispatch) state.pilotStatus = bal.pilotDispatch;
+    paintPilot();
   }
 
-  function renderRoles() {
-    var box = document.getElementById('role-tabs');
-    box.innerHTML = '';
-    (state.roles || []).forEach(function(r){
+  function paintRoles() {
+    if (!roleListEl) return;
+    roleListEl.innerHTML = '';
+    (state.roles || []).forEach(function (r) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'xj-tab' + (r.id === state.selectedRole ? ' is-active' : '');
+      btn.className = 'agy-skin-tab' + (r.id === state.selectedRole ? ' is-active' : '');
       btn.textContent = r.name;
-      btn.onclick = async function(){
-        var res = await bridgeCall('POST', '/xiaojiang/role-select.json', { id: r.id });
-        if (res && res.roles) { state.roles = res.roles; state.selectedRole = res.selectedRole; renderRoles(); toast('已切换皮肤：' + r.name); }
+      btn.onclick = async function () {
+        var res = await bridgeJson('/dsh-whale/role-select.json', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: r.id }),
+        });
+        if (res && res.ok) {
+          state.selectedRole = res.selectedRole || r.id;
+          paintRoles();
+          await syncPilot(true);
+          if (typeof window.__dshWhaleReloadRoles === 'function') window.__dshWhaleReloadRoles();
+          toast('已切换皮肤：' + r.name);
+        }
       };
-      box.appendChild(btn);
+      roleListEl.appendChild(btn);
     });
+    if (roleHintEl) {
+      roleHintEl.textContent = state.pilotStatus && state.pilotStatus.overrideRoleId === 'cat_ride_jiang'
+        ? '当前正在临时显示联动皮肤「猫骑江」，基础选择仍为「默认」'
+        : '全局悬浮挂件与本页状态共用此皮肤选择';
+    }
   }
 
-  function renderAudio() {
-    var a = state.audio || {};
-    document.getElementById('sw-sound').checked = a.sound !== false;
-    document.getElementById('inp-vol').value = String(a.vol != null ? a.vol : 0.9);
-    var sel = document.getElementById('sel-sound');
-    var all = (a.presets || [{ id: 'default', name: '默认' }]).concat(a.custom || []);
-    sel.innerHTML = '';
-    all.forEach(function(item){
-      var opt = document.createElement('option');
-      opt.value = item.id; opt.textContent = item.name;
-      if (item.id === (a.soundSet || 'default')) opt.selected = true;
-      sel.appendChild(opt);
-    });
-    var list = document.getElementById('custom-audio-list');
-    list.innerHTML = '';
-    (a.custom || []).forEach(function(item){
-      var row = document.createElement('div');
-      row.className = 'xj-item';
-      row.innerHTML = '<span>' + item.name + '</span>';
-      var del = document.createElement('button');
-      del.type = 'button'; del.className = 'xj-btn xj-btn-danger'; del.textContent = '删除';
-      del.onclick = async function(){
-        state.audio = await bridgeCall('POST', '/xiaojiang/audio-delete.json', { id: item.id });
-        renderAudio(); toast('已删除音效');
-      };
-      row.appendChild(del);
-      list.appendChild(row);
-    });
+  function paintPilot() {
+    if (linkedBtn) linkedBtn.textContent = state.linkedSkinAutoSwitch ? '已开启' : '已关闭';
+    if (linkedNoteEl) {
+      var ps = state.pilotStatus;
+      if (!state.linkedSkinAutoSwitch) {
+        linkedNoteEl.textContent = '已关闭自动联动，保持你手动选择的皮肤';
+      } else if (ps && ps.active && ps.overrideRoleId === 'cat_ride_jiang') {
+        linkedNoteEl.textContent = '检测到派单任务活跃（' + (ps.activeCount || 1) + ' 路 · ' + (ps.via || 'event-bus') + '），正在临时显示「猫骑江」';
+      } else {
+        linkedNoteEl.textContent = '当前皮肤为「默认」且通过原生面板事件总线收到派单活跃时，自动临时切换为「猫骑江」';
+      }
+    }
   }
 
-  function renderBubble() {
-    var b = state.bubble || {};
-    document.getElementById('inp-btitle').value = b.title || '';
-    document.getElementById('inp-bnote').value = b.note || '';
-    var sel = document.getElementById('sel-bimg');
-    sel.innerHTML = '<option value="">无配图</option>';
-    (state.bubbleImgs || []).forEach(function(im){
-      var opt = document.createElement('option');
-      opt.value = im.id; opt.textContent = im.name;
-      if (im.id === (b.imgId || '')) opt.selected = true;
-      sel.appendChild(opt);
-    });
-    var list = document.getElementById('custom-bimg-list');
-    list.innerHTML = '';
-    (state.bubbleImgs || []).forEach(function(im){
-      var row = document.createElement('div');
-      row.className = 'xj-item';
-      row.innerHTML = '<span>' + im.name + '</span>';
-      var del = document.createElement('button');
-      del.type = 'button'; del.className = 'xj-btn xj-btn-danger'; del.textContent = '删除';
-      del.onclick = async function(){
-        var res = await bridgeCall('POST', '/xiaojiang/bubble-img-delete.json', { id: im.id });
-        state.bubbleImgs = res.images || [];
-        if (state.bubble.imgId === im.id) state.bubble.imgId = '';
-        renderBubble(); toast('已删除配图');
-      };
-      row.appendChild(del);
-      list.appendChild(row);
-    });
+  function paintControls() {
+    if (globalBtn) {
+      globalBtn.textContent = state.globalOverlay
+        ? (state.connectedCount > 0 ? '全局悬浮：开 (' + state.connectedCount + ')' : '全局悬浮：开')
+        : '全局悬浮：关';
+    }
+    if (hairpinBtn) hairpinBtn.textContent = state.modelHairpin ? '已开启' : '已关闭';
+    if (cooldownInput) cooldownInput.value = String(state.clickRefreshCooldownSec);
+    if (scaleInput) scaleInput.value = String(state.scale);
+    if (scaleValEl) scaleValEl.textContent = Number(state.scale).toFixed(2) + '×';
+    if (unitBtn) unitBtn.textContent = state.tokenUnit === 'en' ? '单位：K/M/B toks' : '单位：词元';
+    paintPilot();
+  }
+
+  function disposeLocalWidget() {
+    try {
+      if (typeof window.__dshWhaleOverlay === 'object' && window.__dshWhaleOverlay && typeof window.__dshWhaleOverlay.dispose === 'function') {
+        window.__dshWhaleOverlay.dispose();
+      }
+      if (Array.isArray(window.__dshwDisposeHooks)) {
+        window.__dshwDisposeHooks.forEach(function (fn) { try { fn(); } catch (_) {} });
+        window.__dshwDisposeHooks = [];
+      }
+      if (Array.isArray(window.__dshWhaleBodyNodes)) {
+        window.__dshWhaleBodyNodes.forEach(function (n) { try { n && n.remove(); } catch (_) {} });
+      }
+      document.querySelectorAll('.dshwv-root,.dshwv-menu,style[data-dshwv-style]').forEach(function (el) { el.remove(); });
+      delete window.__dshWhaleWidget;
+      delete window.__dshWhaleRoot;
+    } catch (_) {}
+  }
+
+  window.__dshBootWhaleWidget = function () {
+    if (state.globalOverlay || document.querySelector('.dshwv-root')) return Promise.resolve(false);
+    if (window.__dshwWidgetCoreLoading) return window.__dshwWidgetCoreLoading;
+    window.__dshwWidgetCoreLoading = (async function () {
+      try {
+        var resp = await bridgeFetch('/dsh-whale/widget-core.js');
+        if (!resp || !resp.ok) throw new Error('widget core load failed');
+        var code = await resp.text();
+        if (state.globalOverlay || document.querySelector('.dshwv-root') || !code.trim()) return false;
+        window.__DSHW_MOUNT_ANYWHERE__ = true;
+        window.__DSHW_INITIAL_ROLE_ID__ = state.selectedRole;
+        var s = document.createElement('script');
+        s.dataset.dshwWidgetCore = 'true';
+        s.textContent = code;
+        (document.head || document.body).appendChild(s);
+        if (s.parentNode) s.parentNode.removeChild(s);
+        if (typeof window.__dshWhaleSyncPilot === 'function') { try { await window.__dshWhaleSyncPilot(); } catch (_) {} }
+        return Boolean(document.querySelector('.dshwv-root'));
+      } catch (err) {
+        toast('挂件预览加载失败');
+        return false;
+      } finally {
+        window.__dshwWidgetCoreLoading = null;
+      }
+    })();
+    return window.__dshwWidgetCoreLoading;
+  };
+
+  function syncLocalWidget() {
+    window.__dshGlobalOverlayEnabled = state.globalOverlay;
+    if (state.globalOverlay) disposeLocalWidget();
+    else window.__dshBootWhaleWidget();
+  }
+
+  async function syncPilot() {
+    var d = await bridgeJson('/dsh-whale/pilot-status.json');
+    if (d && d.ok) {
+      state.pilotStatus = d;
+      if (typeof d.linkedSkinAutoSwitch === 'boolean') state.linkedSkinAutoSwitch = d.linkedSkinAutoSwitch;
+      paintPilot();
+      paintRoles();
+    }
+  }
+
+  async function syncConfig() {
+    var d = await bridgeJson('/dsh-whale/agy-config.json');
+    if (d && d.settings) {
+      state.globalOverlay = d.settings.globalOverlay !== false;
+      state.linkedSkinAutoSwitch = d.settings.linkedSkinAutoSwitch !== false;
+      state.modelHairpin = d.settings.modelHairpin !== false;
+      state.clickRefreshCooldownSec = normCooldown(d.settings.clickRefreshCooldownSec);
+      if (d.settings.tokenUnit === 'en' || d.settings.tokenUnit === 'zh') state.tokenUnit = d.settings.tokenUnit;
+    }
+    state.connectedCount = (d && d.overlay && Number(d.overlay.connectedCount)) || 0;
+    paintControls();
+    syncLocalWidget();
+  }
+
+  async function syncAll(refresh) {
+    var qs = refresh ? '?refresh=1' : '';
+    var results = await Promise.all([
+      bridgeJson('/dsh-whale/balance.json' + qs),
+      bridgeJson('/dsh-whale/agy-config.json'),
+      bridgeJson('/dsh-whale/roles.json'),
+      bridgeJson('/dsh-whale/size.json'),
+      bridgeJson('/dsh-whale/pilot-status.json'),
+    ]);
+    if (results[0]) paintBalance(results[0]);
+    if (results[1] && results[1].settings) {
+      var s = results[1].settings;
+      state.globalOverlay = s.globalOverlay !== false;
+      state.linkedSkinAutoSwitch = s.linkedSkinAutoSwitch !== false;
+      state.modelHairpin = s.modelHairpin !== false;
+      state.clickRefreshCooldownSec = normCooldown(s.clickRefreshCooldownSec);
+      if (s.tokenUnit === 'en' || s.tokenUnit === 'zh') state.tokenUnit = s.tokenUnit;
+      state.connectedCount = (results[1].overlay && Number(results[1].overlay.connectedCount)) || 0;
+    }
+    if (results[2] && Array.isArray(results[2].roles)) {
+      state.roles = results[2].roles;
+      if (results[2].selectedRole) state.selectedRole = results[2].selectedRole;
+    }
+    if (results[3] && Number.isFinite(Number(results[3].scale))) {
+      state.scale = Math.max(0.45, Math.min(2.2, Number(results[3].scale)));
+    }
+    if (results[4] && results[4].ok) state.pilotStatus = results[4];
+    paintControls();
+    paintRoles();
+    syncLocalWidget();
   }
 
   function hydrate(sc) {
     if (!sc || typeof sc !== 'object') return;
     if (sc.balance) paintBalance(sc.balance);
     if (sc.settings) {
-      document.getElementById('sw-overlay').checked = sc.settings.globalOverlay !== false;
-      document.getElementById('sw-linked').checked = sc.settings.linkedSkinAutoSwitch !== false;
-      document.getElementById('sw-hairpin').checked = sc.settings.modelHairpin !== false;
-      document.getElementById('inp-cooldown').value = String(sc.settings.clickRefreshCooldownSec != null ? sc.settings.clickRefreshCooldownSec : 15);
-      if (sc.settings.tokenUnit) state.tokenUnit = sc.settings.tokenUnit;
+      state.globalOverlay = sc.settings.globalOverlay !== false;
+      state.linkedSkinAutoSwitch = sc.settings.linkedSkinAutoSwitch !== false;
+      state.modelHairpin = sc.settings.modelHairpin !== false;
+      state.clickRefreshCooldownSec = normCooldown(sc.settings.clickRefreshCooldownSec);
+      if (sc.settings.tokenUnit === 'en' || sc.settings.tokenUnit === 'zh') state.tokenUnit = sc.settings.tokenUnit;
     }
-    if (Array.isArray(sc.roles)) { state.roles = sc.roles; state.selectedRole = sc.selectedRole || 'default'; renderRoles(); }
-    if (sc.audio) { state.audio = sc.audio; renderAudio(); }
-    if (sc.bubble) { state.bubble = sc.bubble; }
-    if (Array.isArray(sc.bubbleImgs)) state.bubbleImgs = sc.bubbleImgs;
-    renderBubble();
+    if (sc.overlay) state.connectedCount = Number(sc.overlay.connectedCount) || 0;
+    if (Array.isArray(sc.roles)) state.roles = sc.roles;
+    if (sc.selectedRole) state.selectedRole = sc.selectedRole;
+    if (sc.size && Number.isFinite(Number(sc.size.scale))) state.scale = Math.max(0.45, Math.min(2.2, Number(sc.size.scale)));
+    if (sc.pilotStatus) state.pilotStatus = sc.pilotStatus;
+    paintControls();
+    paintRoles();
+    syncLocalWidget();
   }
 
-  async function reloadAll(refresh) {
-    var qs = refresh ? '?refresh=1' : '';
-    var results = await Promise.all([
-      bridgeCall('GET', '/xiaojiang/balance.json' + qs),
-      bridgeCall('GET', '/xiaojiang/config.json'),
-      bridgeCall('GET', '/xiaojiang/roles.json'),
-      bridgeCall('GET', '/xiaojiang/size.json'),
-      bridgeCall('GET', '/xiaojiang/audio.json'),
-      bridgeCall('GET', '/xiaojiang/bubble.json'),
-      bridgeCall('GET', '/xiaojiang/bubble-imgs.json'),
-    ]);
-    hydrate({
-      balance: results[0],
-      settings: results[1] && results[1].settings,
-      roles: results[2] && results[2].roles,
-      selectedRole: results[2] && results[2].selectedRole,
-      audio: results[4],
-      bubble: results[5],
-      bubbleImgs: results[6] && results[6].images,
-    });
-    if (results[3]) {
-      var sc = Number(results[3].scale) || 1;
-      document.getElementById('inp-scale').value = String(sc);
-      document.getElementById('scale-val').textContent = sc.toFixed(2) + '×';
-      document.getElementById('sw-bubble').checked = results[3].bubbleOn !== false;
-    }
-  }
-
-  function readFileAsDataUrl(file) {
-    return new Promise(function(resolve, reject){
-      var fr = new FileReader();
-      fr.onload = function(){ resolve(String(fr.result || '')); };
-      fr.onerror = reject;
-      fr.readAsDataURL(file);
-    });
-  }
-
-  document.getElementById('btn-refresh').onclick = async function(){ await reloadAll(true); toast('已刷新额度'); };
-  document.getElementById('btn-unit').onclick = async function(){
+  menuBtn.onclick = function () {
+    var hidden = settingsPanel.hasAttribute('hidden');
+    if (hidden) settingsPanel.removeAttribute('hidden');
+    else settingsPanel.setAttribute('hidden', '');
+  };
+  settingsCloseBtn.onclick = function () { settingsPanel.setAttribute('hidden', ''); };
+  refreshBtn.onclick = async function () {
+    refreshBtn.disabled = true;
+    try { await syncAll(true); toast('已刷新额度'); } finally { refreshBtn.disabled = false; }
+  };
+  unitBtn.onclick = async function () {
     var next = state.tokenUnit === 'en' ? 'zh' : 'en';
-    await bridgeCall('PUT', '/xiaojiang/config.json', { tokenUnit: next });
-    await reloadAll(false);
+    await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tokenUnit: next }) });
+    state.tokenUnit = next;
+    await syncAll(false);
   };
-  document.getElementById('sw-overlay').onchange = async function(ev){
-    await bridgeCall('PUT', '/xiaojiang/config.json', { globalOverlay: ev.target.checked });
-    toast(ev.target.checked ? '已开启全局悬浮' : '已隐藏全局悬浮');
+  globalBtn.onclick = async function () {
+    globalBtn.disabled = true;
+    try {
+      var res = await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ globalOverlay: !state.globalOverlay }) });
+      if (res && res.settings) state.globalOverlay = res.settings.globalOverlay !== false;
+      state.connectedCount = (res && res.overlay && Number(res.overlay.connectedCount)) || 0;
+      paintControls();
+      syncLocalWidget();
+    } finally { globalBtn.disabled = false; }
   };
-  document.getElementById('sw-linked').onchange = async function(ev){
-    await bridgeCall('PUT', '/xiaojiang/config.json', { linkedSkinAutoSwitch: ev.target.checked });
-    toast('已更新联动皮肤设置');
+  linkedBtn.onclick = async function () {
+    var next = !state.linkedSkinAutoSwitch;
+    var res = await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ linkedSkinAutoSwitch: next }) });
+    state.linkedSkinAutoSwitch = res && res.settings ? res.settings.linkedSkinAutoSwitch !== false : next;
+    if (!state.linkedSkinAutoSwitch && typeof window.__dshWhaleDisablePilotOverride === 'function') window.__dshWhaleDisablePilotOverride();
+    await syncPilot();
+    paintControls();
   };
-  document.getElementById('sw-hairpin').onchange = async function(ev){
-    await bridgeCall('PUT', '/xiaojiang/config.json', { modelHairpin: ev.target.checked });
-    toast('已更新元素发夹设置');
+  hairpinBtn.onclick = async function () {
+    var next = !state.modelHairpin;
+    var res = await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelHairpin: next }) });
+    state.modelHairpin = res && res.settings ? res.settings.modelHairpin !== false : next;
+    if (typeof window.__dshWhaleSetHairpinEnabled === 'function') window.__dshWhaleSetHairpinEnabled(state.modelHairpin);
+    paintControls();
   };
-  document.getElementById('inp-cooldown').onchange = async function(ev){
-    var v = Math.max(0, Math.min(300, Math.round(Number(ev.target.value) || 0)));
-    ev.target.value = String(v);
-    await bridgeCall('PUT', '/xiaojiang/config.json', { clickRefreshCooldownSec: v });
-    toast('点击刷新冷却：' + v + 's');
+  cooldownInput.onchange = async function () {
+    var next = normCooldown(cooldownInput.value);
+    var res = await bridgeJson('/dsh-whale/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clickRefreshCooldownSec: next }) });
+    state.clickRefreshCooldownSec = res && res.settings ? normCooldown(res.settings.clickRefreshCooldownSec) : next;
+    if (typeof window.__dshWhaleSetClickCooldown === 'function') window.__dshWhaleSetClickCooldown(state.clickRefreshCooldownSec);
+    paintControls();
+    toast('点击刷新冷却：' + state.clickRefreshCooldownSec + ' 秒');
   };
-  document.getElementById('inp-scale').oninput = function(ev){
-    document.getElementById('scale-val').textContent = Number(ev.target.value).toFixed(2) + '×';
+  scaleInput.oninput = function () {
+    scaleValEl.textContent = Number(scaleInput.value).toFixed(2) + '×';
   };
-  document.getElementById('inp-scale').onchange = async function(ev){
-    await bridgeCall('PUT', '/xiaojiang/size.json', { scale: Number(ev.target.value) });
-    toast('已保存缩放比例');
+  scaleInput.onchange = async function () {
+    var next = Math.max(0.45, Math.min(2.2, Number(scaleInput.value) || 1));
+    await bridgeJson('/dsh-whale/size.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scale: next }) });
+    state.scale = next;
+    paintControls();
+    toast('已保存大小：' + next.toFixed(2) + '×');
   };
-  document.getElementById('sw-sound').onchange = async function(ev){
-    state.audio = await bridgeCall('PUT', '/xiaojiang/audio.json', { sound: ev.target.checked });
-  };
-  document.getElementById('inp-vol').onchange = async function(ev){
-    state.audio = await bridgeCall('PUT', '/xiaojiang/audio.json', { vol: Number(ev.target.value) });
-  };
-  document.getElementById('sel-sound').onchange = async function(ev){
-    state.audio = await bridgeCall('PUT', '/xiaojiang/audio.json', { soundSet: ev.target.value });
-    toast('已切换音效');
-  };
-  document.getElementById('sw-bubble').onchange = async function(ev){
-    await bridgeCall('PUT', '/xiaojiang/size.json', { bubbleOn: ev.target.checked });
-  };
-  document.getElementById('btn-save-bubble').onclick = async function(){
-    state.bubble = await bridgeCall('PUT', '/xiaojiang/bubble.json', {
-      title: document.getElementById('inp-btitle').value,
-      note: document.getElementById('inp-bnote').value,
-      imgId: document.getElementById('sel-bimg').value,
-    });
-    toast('气泡设置已保存');
-  };
-  document.getElementById('btn-upload-role').onclick = function(){ document.getElementById('file-role').click(); };
-  document.getElementById('file-role').onchange = async function(ev){
-    var f = ev.target.files && ev.target.files[0]; if (!f) return;
-    var dataUrl = await readFileAsDataUrl(f);
-    var res = await bridgeCall('POST', '/xiaojiang/role-upload.json', { name: f.name.replace(/\.[^.]+$/, ''), dataUrl: dataUrl });
-    if (res && res.roles) { state.roles = res.roles; renderRoles(); toast('已上传皮肤'); }
-    ev.target.value = '';
-  };
-  document.getElementById('btn-upload-sound').onclick = function(){ document.getElementById('file-sound').click(); };
-  document.getElementById('file-sound').onchange = async function(ev){
-    var f = ev.target.files && ev.target.files[0]; if (!f) return;
-    var dataUrl = await readFileAsDataUrl(f);
-    state.audio = await bridgeCall('POST', '/xiaojiang/audio-upload.json', { name: f.name.replace(/\.[^.]+$/, ''), dataUrl: dataUrl });
-    renderAudio(); toast('已上传音效');
-    ev.target.value = '';
-  };
-  document.getElementById('btn-upload-bimg').onclick = function(){ document.getElementById('file-bimg').click(); };
-  document.getElementById('file-bimg').onchange = async function(ev){
-    var f = ev.target.files && ev.target.files[0]; if (!f) return;
-    var dataUrl = await readFileAsDataUrl(f);
-    var res = await bridgeCall('POST', '/xiaojiang/bubble-img-upload.json', { name: f.name.replace(/\.[^.]+$/, ''), dataUrl: dataUrl });
-    if (res && res.images) { state.bubbleImgs = res.images; renderBubble(); toast('已上传配图'); }
-    ev.target.value = '';
+  sendBtn.onclick = async function () {
+    if (!canSendMessage) return;
+    var text = pillEl ? pillEl.textContent : '小江挂件状态';
+    try {
+      await rpcRequest('ui/message', { role: 'user', content: [{ type: 'text', text: '小江挂件额度摘要：' + text }] });
+      toast('已发送摘要到对话');
+    } catch (_) { toast('发送失败'); }
   };
 
-  window.addEventListener('message', function(ev){
+  window.addEventListener('message', function (ev) {
     var msg = ev.data;
     if (!msg || typeof msg !== 'object') return;
     if (msg.id !== undefined && pending.has(msg.id)) {
@@ -477,18 +785,22 @@
         var initRes = await rpcRequest('ui/initialize', {
           protocolVersion: '2026-01-26',
           appInfo: { name: '小江挂件', version: '1.0.0' },
-          appCapabilities: {}
+          appCapabilities: {},
         });
         initialized = true;
-        if (initRes && initRes.hostContext && initRes.hostContext.theme) {
-          applyTheme(initRes.hostContext.theme);
+        if (initRes && initRes.hostContext && initRes.hostContext.theme) applyTheme(initRes.hostContext.theme);
+        if (initRes && initRes.hostCapabilities && initRes.hostCapabilities.message) {
+          canSendMessage = true;
+          sendBtn.style.display = '';
         }
         postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
-        await reloadAll(false);
+        await syncAll(false);
+        setInterval(function () { syncPilot(); syncConfig(); }, 30000);
         return;
       } catch (_) {}
     }
-    reloadAll(false);
+    await syncAll(false);
+    setInterval(function () { syncPilot(); syncConfig(); }, 30000);
   }
   boot();
 })();

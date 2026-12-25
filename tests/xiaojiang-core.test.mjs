@@ -5,15 +5,13 @@ import os from 'node:os'
 import path from 'node:path'
 import http from 'node:http'
 import { fileURLToPath } from 'node:url'
-import { createXiaojiangHost, migrateFromLegacyWhaleDataDir } from '../lib/host.mjs'
-import { normalizeClickRefreshCooldownSec, normalizeQuotaPayload } from '../lib/quota.mjs'
-import { formatTokenCount, getTodayTokenUsage } from '../lib/tokens.mjs'
-import { readConversationActiveModel } from '../lib/active-model.mjs'
-import { resolveGeminiElement } from '../lib/widget-client.mjs'
+import { createWhaleHost, migrateFromLegacyWhaleDataDir, readConversationActiveModel } from '../lib/whale-host.mjs'
+import { normalizeClickRefreshCooldownSec, normalizeQuotaPayload } from '../lib/antigravity-quota.mjs'
+import { formatTokenCount, getTodayTokenUsage } from '../lib/antigravity-tokens.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-test('11 张内置皮肤均为 WebP 且旧 PNG/上游文件/死文件已移除', () => {
+test('11 张内置皮肤均为 WebP 且旧 PNG/上游预设/记账/自动续跑文件已移除', () => {
   const skinDir = path.join(ROOT, 'assets', 'skins')
   const files = fs.readdirSync(skinDir).sort()
   const webps = files.filter((f) => f.endsWith('.webp'))
@@ -27,13 +25,15 @@ test('11 张内置皮肤均为 WebP 且旧 PNG/上游文件/死文件已移除',
   assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'media', 'default-release.mp3')))
   assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'media', 'Ya1.mp3')), false)
   assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'media', 'rua.gif')), false)
-  assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'whale-widget-core.js')), false)
   assert.equal(fs.existsSync(path.join(ROOT, 'lib', 'quota-auto-resume.mjs')), false)
   assert.equal(fs.existsSync(path.join(ROOT, 'lib', 'antigravity-pricing.mjs')), false)
+  assert.equal(fs.existsSync(path.join(ROOT, 'lib', 'host.mjs')), false)
+  assert.equal(fs.existsSync(path.join(ROOT, 'lib', 'widget-client.mjs')), false)
 })
 
-test('quota 冷却边界、今日词元格式化、元素发夹与 Orchestrator 活动模型', () => {
+test('quota 冷却边界、词元格式化、Orchestrator 活动模型与无定价估算', () => {
   assert.equal(normalizeClickRefreshCooldownSec(undefined), 15)
+  assert.equal(normalizeClickRefreshCooldownSec(0), 0)
   assert.equal(normalizeClickRefreshCooldownSec(-5), 0)
   assert.equal(normalizeClickRefreshCooldownSec(999), 300)
   assert.equal(formatTokenCount(1500, 'zh'), '1.5千词元')
@@ -51,10 +51,6 @@ test('quota 冷却边界、今日词元格式化、元素发夹与 Orchestrator 
   assert.equal(q.ok, true)
   assert.equal(q.gemini.h5.remainingPct, 82)
   assert.equal(q.gemini.weekly.remainingPct, 45)
-
-  assert.equal(resolveGeminiElement('Gemini 4 Carbon')?.symbol, 'C')
-  assert.equal(resolveGeminiElement('Orchestrator (Neon)')?.symbol, 'Ne')
-  assert.equal(resolveGeminiElement('Claude Sonnet 4.5'), null)
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xj-model-'))
   try {
@@ -76,6 +72,7 @@ test('quota 冷却边界、今日词元格式化、元素发夹与 Orchestrator 
     const usage = getTodayTokenUsage({ appDataDir: tmp, force: true, unit: 'zh' })
     assert.equal(usage.todayTokens, 450)
     assert.equal(usage.turns, 2)
+    assert.equal(usage.todayEstimatedCostUsd, 0)
 
     assert.equal(readConversationActiveModel({ cid: '../escape', appDataDir: tmp }).found, false)
   } finally {
@@ -83,17 +80,33 @@ test('quota 冷却边界、今日词元格式化、元素发夹与 Orchestrator 
   }
 })
 
-test('host 支持默认音效、自定义音效/气泡 CRUD、旧数据迁移及 native-panels 事件总线联动', async () => {
+test('whale-host 保留完整挂件路由、双前缀兼容、WebP/单默认音效、旧 bubble.json 补迁、事件总线与安全校验', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xj-host-'))
   const dataDir = path.join(tmp, 'data')
   const legacyDir = path.join(tmp, 'legacy')
   const panelDataDir = path.join(tmp, 'panel-data')
+  fs.mkdirSync(dataDir, { recursive: true })
   fs.mkdirSync(legacyDir, { recursive: true })
   fs.mkdirSync(panelDataDir, { recursive: true })
 
-  // Legacy data migration fixture
+  // Simulate stripped 3-field bubble.json stub written by minimal rewrite, plus rich legacy bubble.json
+  fs.writeFileSync(path.join(dataDir, 'bubble.json'), JSON.stringify({ title: 'stub', note: '', imgId: '' }), 'utf8')
+  fs.writeFileSync(path.join(legacyDir, 'bubble.json'), JSON.stringify({
+    v: 1,
+    tapAdvance: true,
+    lib: [{ id: 'custom-1', name: '旧样式' }],
+    items: [
+      {
+        kind: 'custom',
+        modules: [
+          { type: 'text', text: '旧标题', size: 8 },
+          { type: 'image', imgId: 'bimg_money1', size: 6 },
+        ],
+      },
+    ],
+  }), 'utf8')
   fs.writeFileSync(path.join(legacyDir, 'prefs.json'), JSON.stringify({ selectedRole: 'yo', tokenUnit: 'en' }), 'utf8')
-  fs.writeFileSync(path.join(legacyDir, 'size.json'), JSON.stringify({ scale: 1.2, soundSet: 'duck', vol: 0.7 }), 'utf8')
+  fs.writeFileSync(path.join(legacyDir, 'size.json'), JSON.stringify({ scale: 1.15, soundSet: 'duck', scrollGapOn: true, scrollGapPx: 14, menuBtnHide: false }), 'utf8')
   fs.writeFileSync(path.join(legacyDir, 'overlay-settings.json'), JSON.stringify({ clickRefreshCooldownSec: 25, autoResumeOnWeeklyReset: true }), 'utf8')
 
   // Fake native-panels event bus
@@ -101,7 +114,7 @@ test('host 支持默认音效、自定义音效/气泡 CRUD、旧数据迁移及
   const server = http.createServer((req, res) => {
     if (req.url === '/api/events/onPilotDispatch' && req.headers.authorization === `Bearer ${token}`) {
       res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ ok: true, event: { hook: 'onPilotDispatch', payload: { active: true, activeCount: 1 } } }))
+      res.end(JSON.stringify({ ok: true, event: { hook: 'onPilotDispatch', payload: { active: true, activeCount: 1 }, updatedAtMs: Date.now() } }))
       return
     }
     res.writeHead(401)
@@ -113,66 +126,66 @@ test('host 支持默认音效、自定义音效/气泡 CRUD、旧数据迁移及
 
   try {
     assert.equal(migrateFromLegacyWhaleDataDir(dataDir, legacyDir), true)
-    const host = await createXiaojiangHost({
+    assert.equal(fs.existsSync(path.join(dataDir, '.legacy-migrated-full.json')), true)
+    assert.equal(fs.existsSync(path.join(dataDir, 'bubble.json.stub.bak')), true)
+
+    const host = await createWhaleHost({
       dataDir,
       appDataDir: tmp,
       env: { ...process.env, AGY_NATIVE_PANELS_DATA_DIR: panelDataDir },
       migrateLegacy: false,
     })
 
-    // Migration checks
-    assert.equal(host.getSelectedRole(), 'yo')
-    assert.equal(host.getPrefs().tokenUnit, 'en')
-    assert.equal(host.getSizeConfig().soundSet, 'default')
-    assert.equal(host.getSizeConfig().scale, 1.2)
+    // Full bubble.json restored & bimg_money1 stripped
+    const bubbleRes = JSON.parse((await host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/bubble.json' })).bodyText)
+    assert.equal(bubbleRes.config.v, 1)
+    assert.equal(bubbleRes.config.tapAdvance, true)
+    assert.equal(bubbleRes.config.items[0].modules.some((m) => m.imgId === 'bimg_money1'), false)
+    assert.equal(bubbleRes.config.items[0].modules[0].text, '旧标题')
 
-    // Switch to default and verify native-panels event bus triggers cat_ride_jiang
-    await host.invokeRoute({ method: 'POST', url: '/xiaojiang/role-select.json', body: JSON.stringify({ id: 'default' }) })
+    // Full size.json restored & legacy 'duck' mapped to 'fx1' (默认)
+    const sizeRes = JSON.parse((await host.invokeWhaleRoute({ method: 'GET', url: '/xiaojiang/size.json' })).bodyText)
+    assert.equal(sizeRes.scale, 1.15)
+    assert.equal(sizeRes.soundSet, 'fx1')
+    assert.equal(sizeRes.scrollGapOn, true)
+    assert.equal(sizeRes.scrollGapPx, 14)
+
+    // Switch to default and verify event bus drives cat_ride_jiang
+    await host.invokeWhaleRoute({ method: 'POST', url: '/dsh-whale/role-select.json', body: JSON.stringify({ id: 'default' }) })
     const ps = await host.getPilotDispatchStatus()
     assert.equal(ps.via, 'panel-event-bus')
     assert.equal(ps.active, true)
     assert.equal(ps.overrideRoleId, 'cat_ride_jiang')
 
-    // Built-in audio only has 默认
-    const audio = JSON.parse((await host.invokeRoute({ method: 'GET', url: '/xiaojiang/audio.json' })).bodyText)
-    assert.deepEqual(audio.presets, [{ id: 'default', name: '默认', preset: true }])
-    const pressRes = await host.invokeRoute({ method: 'GET', url: '/xiaojiang/sound/press.mp3' })
-    assert.equal(pressRes.status, 200)
-    assert.equal(pressRes.isBinary, true)
+    // Only single 默认 preset audio group & 2 preset fragments
+    const audio = JSON.parse((await host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/audio.json' })).bodyText)
+    assert.equal(audio.groups.length, 1)
+    assert.equal(audio.groups[0].name, '默认')
+    assert.equal(audio.fragments.length, 2)
+    assert.equal(audio.fragments[0].name, '默认·按下')
+    const soundRes = await host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/sound/press.mp3?set=duck' })
+    assert.equal(soundRes.status, 200)
+    assert.equal(soundRes.isBinary, true)
 
-    // Custom audio upload & delete
-    const fakeWav = 'data:audio/wav;base64,' + Buffer.from('RIFF0000WAVE').toString('base64')
-    const upAud = JSON.parse((await host.invokeRoute({ method: 'POST', url: '/xiaojiang/audio-upload.json', body: JSON.stringify({ name: '测试音', dataUrl: fakeWav }) })).bodyText)
-    assert.equal(upAud.custom.length, 1)
-    const delAud = JSON.parse((await host.invokeRoute({ method: 'POST', url: '/xiaojiang/audio-delete.json', body: JSON.stringify({ id: upAud.createdId }) })).bodyText)
-    assert.equal(delAud.custom.length, 0)
+    // WebP role frame serving via both prefixes
+    const frame1 = await host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/role-image.png?id=default&frame=eat' })
+    assert.equal(frame1.status, 200)
+    assert.equal(frame1.headers['content-type'], 'image/webp')
+    const frame2 = await host.invokeWhaleRoute({ method: 'GET', url: '/xiaojiang/role-image.webp?id=cat_ride_jiang' })
+    assert.equal(frame2.status, 200)
+    assert.equal(frame2.headers['content-type'], 'image/webp')
 
-    // Built-in bubble images = empty; custom upload, select, delete
-    const bi0 = JSON.parse((await host.invokeRoute({ method: 'GET', url: '/xiaojiang/bubble-imgs.json' })).bodyText)
-    assert.equal(bi0.builtinCount, 0)
-    assert.equal(bi0.images.length, 0)
-    const fakePng = 'data:image/png;base64,' + Buffer.from('iVBORw0KGgo=').toString('base64')
-    const upImg = JSON.parse((await host.invokeRoute({ method: 'POST', url: '/xiaojiang/bubble-img-upload.json', body: JSON.stringify({ name: '配图1', dataUrl: fakePng }) })).bodyText)
-    assert.equal(upImg.images.length, 1)
-    await host.invokeRoute({ method: 'PUT', url: '/xiaojiang/bubble.json', body: JSON.stringify({ title: 'T', note: 'N', imgId: upImg.createdId }) })
-    const bImg = await host.invokeRoute({ method: 'GET', url: `/xiaojiang/bubble-img?id=${upImg.createdId}` })
-    assert.equal(bImg.status, 200)
-    await host.invokeRoute({ method: 'POST', url: '/xiaojiang/bubble-img-delete.json', body: JSON.stringify({ id: upImg.createdId }) })
-    assert.equal(host.getBubbleConfig().imgId, '')
-
-    // WebP role frame serving
-    const frameRes = await host.invokeRoute({ method: 'GET', url: '/xiaojiang/role-image.webp?id=default&frame=eat' })
-    assert.equal(frameRes.status, 200)
-    assert.equal(frameRes.headers['content-type'], 'image/webp')
-
-    // Security regression: reject path-traversal deletes & raw non-data-URL uploads
-    for (const delRoute of ['/xiaojiang/role-delete.json', '/xiaojiang/bubble-img-delete.json', '/xiaojiang/audio-delete.json']) {
-      const bad = await host.invokeRoute({ method: 'POST', url: delRoute, body: JSON.stringify({ id: '../../escape' }) })
-      assert.equal(bad.status, 400, `${delRoute} must reject traversal id`)
+    // Approved removed routes return 404
+    for (const removed of ['/dsh-whale/rua.gif', '/dsh-whale/usage-records.json', '/dsh-whale/api-models.json', '/dsh-whale/auto-resume.json', '/dsh-whale/wait.json', '/dsh-whale/last-turn.json', '/dsh-whale/balance-adjustments.json']) {
+      const r = await host.invokeWhaleRoute({ method: 'GET', url: removed })
+      assert.equal(r.status, 404, `${removed} should be removed`)
     }
-    const rawUpload = await host.invokeRoute({ method: 'POST', url: '/xiaojiang/audio-upload.json', body: JSON.stringify({ name: 'bad', dataUrl: Buffer.from('not-data-url').toString('base64') }) })
-    assert.equal(rawUpload.status, 400)
-    assert.equal(fs.existsSync(path.join(dataDir, '.legacy-migrated.json')), true)
+
+    // Security regression: reject traversal IDs & raw non-data-URL uploads
+    assert.equal((await host.invokeWhaleRoute({ method: 'POST', url: '/dsh-whale/role-delete.json', body: JSON.stringify({ id: '../../evil' }) })).status, 400)
+    assert.equal((await host.invokeWhaleRoute({ method: 'POST', url: '/dsh-whale/audio.json', body: JSON.stringify({ action: 'delete-fragment', id: '../../evil' }) })).status, 400)
+    assert.equal((await host.invokeWhaleRoute({ method: 'POST', url: '/dsh-whale/bubble-img-upload.json', body: JSON.stringify({ action: 'delete', id: '../../evil' }) })).status, 400)
+    assert.equal((await host.invokeWhaleRoute({ method: 'POST', url: '/dsh-whale/bubble-img-upload.json', body: JSON.stringify({ action: 'upload', data: Buffer.from('raw').toString('base64') }) })).status, 400)
   } finally {
     server.close()
     fs.rmSync(tmp, { recursive: true, force: true })

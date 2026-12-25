@@ -29,6 +29,7 @@ test('MCP server 暴露 3 个工具与 ui://xiaojiang/app.html 且无记账工�
     env: {
       ...process.env,
       AGY_NATIVE_BRIDGE: '0',
+      XIAOJIANG_NO_OVERLAY: '1',
       AGY_XIAOJIANG_DATA_DIR: tmp,
       ANTIGRAVITY_APP_DATA_DIR: tmp,
       AGY_NATIVE_PANELS_DATA_DIR: path.join(tmp, 'no-panel'),

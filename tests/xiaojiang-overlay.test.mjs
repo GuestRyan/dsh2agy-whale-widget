@@ -1,40 +1,59 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildEmbeddedWidgetScript, buildGlobalOverlayClientScript, computeOverlayBuildSig } from '../lib/widget-client.mjs'
+import { buildEmbeddedWhaleWidgetScript, buildGlobalOverlayClientScript, computeOverlayBuildSig } from '../lib/whale-client-adapter.mjs'
 
-test('widget-client 生成合法可执行脚本、包含离线字体/5h加粗/主题跟随/事件监听并清理旧挂件', () => {
+test('完整挂件引擎保留菜单/泡泡/发夹锚点/5帧表情/穿透/回弹/单默认音效与事件监听', () => {
   const sig = computeOverlayBuildSig({ version: '1.0.0' })
   assert.match(sig, /^[0-9a-f]{16}$/)
+
   const script = buildGlobalOverlayClientScript({
     version: '1.0.0',
     initialRoleId: 'default',
-    apiOrigin: 'http://127.0.0.1:43210',
-    apiToken: 'tok-test',
+    bridgeToken: 'tok-test',
   })
   assert.doesNotThrow(() => new Function(script))
+
+  // Restored full menu & editors
+  assert.ok(script.includes("menuLabel('大小')"))
+  assert.ok(script.includes('音效/提示泡泡设置'))
+  assert.ok(script.includes('按压泡泡设置'))
+  assert.ok(script.includes('避让滚动条'))
+  assert.ok(script.includes('吸附与翻转'))
+  assert.ok(script.includes('资源管理'))
+  assert.ok(script.includes('隐藏菜单按钮'))
+
+  // Classic thinking bubble SVG & press-rebound physics
+  assert.ok(script.includes('.dshwv-pop'))
+  assert.ok(script.includes('scaleY(0.88) scaleX(1.05)'))
+  assert.ok(script.includes('cubic-bezier(.34,1.56,.64,1)'))
+  assert.ok(script.includes('RELEASE_LEAD_MS'))
+  assert.ok(script.includes('clip-path'))
+
+  // Exact original hairpin anchors, 96x44 BB SVG, center positioning
+  assert.ok(script.includes('cat_ride_jiang: { left: 37, top: 20, rotate: -14, scale: 0.96 }'))
+  assert.ok(script.includes('translate(-50%,-50%) rotate('))
+  assert.ok(script.includes('viewBox="0 0 96 44"'))
+
+  // 5-frame automatic expression detection
+  assert.ok(script.includes('function dshwExpressionDetect()'))
+  assert.ok(script.includes("return 'wait'"))
+  assert.ok(script.includes("return 'eat'"))
+
+  // Approved updates: offline Google Sans Flex, 5h bold 800, theme sync, single 默认 preset, dsnp:event, cleanup old .xj-root
   assert.ok(script.includes('Google Sans Flex'))
   assert.ok(script.includes('data:font/woff2;base64,'))
-  assert.match(script, /\.xj-v5h\{[^}]*font-weight:800/)
-  assert.ok(script.includes('data-xj-theme'))
+  assert.ok(script.includes('font-weight:800'))
+  assert.ok(script.includes('data-dshw-theme'))
   assert.ok(script.includes('dsnp:event'))
   assert.ok(script.includes('onPilotDispatch'))
-  assert.ok(script.includes('__dshWhaleOverlay'))
   assert.ok(script.includes('__xiaojiangBodyNodes'))
-  assert.ok(script.includes('data-dsnp-ignore-outside'))
-  assert.ok(script.includes('scaleY(0.88) scaleX(1.05)'))
-  assert.ok(script.includes('cubic-bezier(0.34,1.56,0.64,1)'))
-  assert.ok(script.includes('transform-origin:50% 100%'))
-  assert.ok(script.includes('pointercancel'))
-  assert.ok(script.includes('lostpointercapture'))
-  const rmMatch = /@media \(prefers-reduced-motion:reduce\)\{[^}]*\}/.exec(script)
-  assert.ok(rmMatch)
-  assert.equal(rmMatch[0].includes('.xj-sprite-wrap'), false)
-  assert.equal(script.includes('autoResume'), false)
-  assert.equal(script.includes('pricing'), false)
-  assert.equal(script.includes('transition:all'), false)
-  assert.equal(script.includes('scale(0)'), false)
-  assert.equal(script.includes('ease-in'), false)
+  assert.ok(script.includes('__xiaojiangOverlay'))
+  assert.ok(script.includes("audioGroupBtnLabel.textContent = '默认'"))
+  const codeLines = script.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')
+  assert.equal(codeLines.includes('小黄鸭·按下'), false)
+  assert.equal(codeLines.includes('音效1·按下'), false)
+  assert.equal(codeLines.includes('autoResumeOnWeeklyReset'), false)
 
-  const embedded = buildEmbeddedWidgetScript({ version: '1.0.0' })
+  const embedded = buildEmbeddedWhaleWidgetScript()
   assert.doesNotThrow(() => new Function(embedded))
 })

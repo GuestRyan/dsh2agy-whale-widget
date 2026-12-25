@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { createXiaojiangHost, PLUGIN_VERSION } from '../lib/host.mjs'
+import { createWhaleHost, PLUGIN_VERSION } from '../lib/whale-host.mjs'
+import { startGlobalWhaleOverlay } from '../lib/global-window-host.mjs'
 import { createSnapshotCoordinator } from '../lib/snapshot-coordinator.mjs'
 import { startNativeRpcBridge } from './native-rpc-bridge.mjs'
 
@@ -14,10 +15,18 @@ const MIME_TYPE = 'text/html;profile=mcp-app'
 const SUPPORTED_PROTOCOLS = ['2026-01-26', '2025-11-21', '2025-06-18', '2025-03-26', '2024-11-05']
 
 let hostPromise = null
+let overlayController = null
 let htmlCache = { sig: '', text: '' }
 
 function getHost() {
-  if (!hostPromise) hostPromise = createXiaojiangHost()
+  if (!hostPromise) {
+    hostPromise = createWhaleHost().then((host) => {
+      if (process.env.XIAOJIANG_NO_OVERLAY !== '1' && process.env.WHALE_NO_OVERLAY !== '1' && !overlayController) {
+        overlayController = startGlobalWhaleOverlay({ host, version: PLUGIN_VERSION, role: 'mcp' })
+      }
+      return host
+    })
+  }
   return hostPromise
 }
 
@@ -33,22 +42,18 @@ function readAppHtml() {
 const snapshotCoord = createSnapshotCoordinator({
   async build({ refresh = false } = {}) {
     const host = await getHost()
-    const [balRes, cfgRes, rolesRes, audioRes, bubbleRes, bubbleImgsRes, pilot] = await Promise.all([
-      host.invokeRoute({ method: 'GET', url: refresh ? '/xiaojiang/balance.json?refresh=1' : '/xiaojiang/balance.json' }),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/config.json' }),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/roles.json' }),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/audio.json' }),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/bubble.json' }),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/bubble-imgs.json' }),
+    const [balRes, cfgRes, rolesRes, sizeRes, pilot] = await Promise.all([
+      host.invokeWhaleRoute({ method: 'GET', url: refresh ? '/dsh-whale/balance.json?refresh=1' : '/dsh-whale/balance.json' }),
+      host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/agy-config.json' }),
+      host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/roles.json' }),
+      host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/size.json' }),
       host.getPilotDispatchStatus(),
     ])
     const parse = (r) => { try { return JSON.parse(r.bodyText || '{}') } catch { return {} } }
     const bal = parse(balRes)
     const cfg = parse(cfgRes)
     const roles = parse(rolesRes)
-    const audio = parse(audioRes)
-    const bubble = parse(bubbleRes)
-    const bubbleImgs = parse(bubbleImgsRes)
+    const size = parse(sizeRes)
     const structuredContent = {
       ok: true,
       version: PLUGIN_VERSION,
@@ -57,9 +62,7 @@ const snapshotCoord = createSnapshotCoordinator({
       overlay: cfg.overlay || null,
       roles: roles.roles || [],
       selectedRole: roles.selectedRole || 'default',
-      audio,
-      bubble,
-      bubbleImgs: bubbleImgs.images || [],
+      size,
       pilotStatus: pilot,
     }
     return {
@@ -72,7 +75,7 @@ const snapshotCoord = createSnapshotCoordinator({
 const TOOLS = [
   {
     name: 'xiaojiang_open_widget',
-    description: '打开小江挂件设置页并返回完整配置快照（额度、今日词元、皮肤、音效、气泡与联动状态）。',
+    description: '打开小江挂件设置页并返回完整配置快照（额度、今日词元、大小、皮肤与联动状态）。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -95,7 +98,7 @@ const TOOLS = [
   },
   {
     name: 'xiaojiang_http_bridge',
-    description: '仅供小江挂件设置页内部桥接 /xiaojiang/* 路由。',
+    description: '仅供小江挂件设置页内部桥接 /xiaojiang/* 与 /dsh-whale/* 路由。',
     inputSchema: {
       type: 'object',
       required: ['url'],
@@ -118,7 +121,7 @@ async function handleToolCall(name, args = {}) {
     const [quota, tokens, cfg, pilot] = await Promise.all([
       host.getAntigravityQuota({ force }),
       Promise.resolve(host.getTodayTokenUsage({ force })),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/config.json' }),
+      host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/agy-config.json' }),
       host.getPilotDispatchStatus(),
     ])
     const cfgJson = JSON.parse(cfg.bodyText || '{}')
@@ -142,7 +145,7 @@ async function handleToolCall(name, args = {}) {
     const method = String(args?.method || 'GET').toUpperCase()
     const isMut = method === 'PUT' || method === 'POST' || method === 'DELETE'
     const exec = async () => {
-      const payload = await host.invokeRoute({ method, url: args?.url || '/xiaojiang/balance.json', body: args?.body || '' })
+      const payload = await host.invokeWhaleRoute({ method, url: args?.url || '/dsh-whale/balance.json', body: args?.body || '' })
       if (!payload.isBinary && payload.bodyText) payload.bodyText = host.redactSecrets(payload.bodyText)
       return { content: [{ type: 'text', text: payload.isBinary ? '[binary]' : payload.bodyText }], structuredContent: payload }
     }
@@ -236,8 +239,9 @@ async function main() {
         }) + '\n')
       })
   })
-  rl.on('close', () => {
+  rl.on('close', async () => {
     bridge?.close?.()
+    try { await overlayController?.dispose?.({ keepInPage: false }) } catch {}
     process.exit(0)
   })
 }
