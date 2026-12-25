@@ -426,12 +426,6 @@ const TOOLS = [
     },
     _meta: {
       ui: { resourceUri: APP_URI },
-      'com.google.antigravity/ui': {
-        entrypoints: [
-          { type: 'aux_pane', title: '小江挂件' },
-          ...(process.env.AGY_RESTORE_GLOBAL_MCP_UI === '1' ? [{ type: 'global', title: '小江挂件' }] : []),
-        ],
-      },
     },
   },
   {

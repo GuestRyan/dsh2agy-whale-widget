@@ -6,25 +6,48 @@
 <title>小江挂件 - Antigravity Gemini 额度监控 V0.4.4.3</title>
 <style>
   :root {
-    color-scheme: light dark;
-    --pt-bg: var(--background, var(--color-background-primary, #111215));
-    --pt-fg: var(--foreground, var(--color-text-primary, #eceef2));
-    --pt-card: var(--card, var(--color-background-secondary, #17191d));
+    color-scheme: dark;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --x-bg: var(--color-background-primary, #0b0f17);
+    --text: var(--color-text-primary, #e6edf3);
+    --muted: var(--color-text-secondary, #8b95a5);
+    --mood-rim: rgba(255, 255, 255, 0.14);
+    --mood-accent: #60a5fa;
+    --mood-accent-soft: rgba(96, 165, 250, 0.16);
+    --mood-btn-bg: linear-gradient(180deg, #3b82f6, #2563eb);
+    --mood-glow: 0 6px 20px rgba(59, 130, 246, 0.32);
+    --glass-rail: rgba(17, 24, 39, 0.72);
+    --glass-rail-border: rgba(255, 255, 255, 0.10);
+    --glass-rail-shadow: 0 12px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 var(--mood-rim);
+    --glass-card: linear-gradient(180deg, rgba(22, 29, 41, 0.90), rgba(14, 19, 28, 0.93));
+    --glass-card-border: rgba(255, 255, 255, 0.09);
+    --glass-card-shadow: 0 6px 24px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--mood-rim);
+    --input-bg: rgba(12, 16, 24, 0.74);
+    --input-border: rgba(255, 255, 255, 0.10);
+    --pt-bg: var(--x-bg);
+    --pt-fg: var(--text);
+    --pt-card: var(--color-background-secondary, #111622);
     --pt-secondary: var(--secondary, var(--color-background-tertiary, rgba(255, 255, 255, 0.06)));
-    --pt-secondary-fg: var(--secondary-foreground, var(--color-text-secondary, #cbd5e1));
-    --pt-muted: var(--muted-foreground, var(--color-text-secondary, #94a3b8));
-    --pt-border: var(--border, var(--color-border-primary, rgba(255, 255, 255, 0.11)));
-    --pt-primary: var(--primary, #3b82f6);
-    --pt-primary-fg: var(--primary-foreground, #ffffff);
-    --pt-success: var(--success, #22c55e);
-    --pt-warning: var(--warning, #f59e0b);
-    --pt-error: var(--error, #ef4444);
-    --pt-font-sans: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
-    --pt-font-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    --pt-secondary-fg: var(--secondary-foreground, #cbd5e1);
+    --pt-muted: var(--muted);
+    --pt-border: var(--glass-card-border);
+    --pt-primary: var(--mood-accent);
+    --pt-primary-fg: #ffffff;
+    --pt-success: var(--ok, #3fb950);
+    --pt-warning: var(--warn, #f59e0b);
+    --pt-error: var(--danger, #f85149);
+    --pt-font-sans: var(--font-sans, "Google Sans Flex Variable", "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif);
+    --pt-font-mono: var(--font-mono, "Google Sans Flex Variable", "Google Sans Flex", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   }
   * {
     box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
   }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; }
+  *::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.48); }
   html, body {
     margin: 0;
     padding: 0;
@@ -35,6 +58,7 @@
     background: var(--pt-bg);
     color: var(--pt-fg);
     font-family: var(--pt-font-sans);
+    font-synthesis: none;
     font-size: 13px;
     line-height: 1.5;
   }
@@ -45,7 +69,7 @@
     height: 100vh;
     min-height: 540px;
     position: relative;
-    background: var(--pt-bg);
+    background: transparent;
   }
   .agy-toolbar {
     position: relative;
@@ -55,8 +79,11 @@
     justify-content: space-between;
     gap: 10px;
     padding: 12px 20px;
-    background: var(--pt-bg);
-    border-bottom: 1px solid var(--pt-border);
+    background: var(--glass-rail);
+    border-bottom: 1px solid var(--glass-rail-border);
+    box-shadow: var(--glass-rail-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     flex: 0 0 auto;
     flex-wrap: wrap;
   }
@@ -78,8 +105,8 @@
   .agy-pill {
     font-size: 12px;
     color: var(--pt-muted);
-    background: color-mix(in srgb, var(--pt-secondary) 70%, transparent);
-    border: 1px solid var(--pt-border);
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
     border-radius: 9999px;
     padding: 2px 10px;
     overflow: hidden;
@@ -101,8 +128,8 @@
     align-items: center;
     justify-content: center;
     min-height: 30px;
-    border: 1px solid var(--pt-border);
-    background: var(--pt-card);
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
     color: var(--pt-fg);
     font: inherit;
     font-size: 12px;
@@ -110,28 +137,31 @@
     border-radius: 8px;
     padding: 0 10px;
     cursor: pointer;
-    transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+    transition: transform 120ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out), opacity 140ms var(--ease-out);
     white-space: nowrap;
   }
   .agy-btn:hover:not(:disabled) {
     background: var(--pt-secondary);
     border-color: color-mix(in srgb, var(--pt-fg) 20%, var(--pt-border));
+    transform: translateY(-1px);
   }
   .agy-btn:active:not(:disabled) {
-    opacity: 0.88;
+    transform: scale(0.98);
+    opacity: 0.92;
   }
   .agy-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }
   .agy-btn-primary {
-    background: color-mix(in srgb, var(--pt-primary) 14%, var(--pt-card));
-    color: var(--pt-fg);
-    border-color: color-mix(in srgb, var(--pt-primary) 42%, var(--pt-border));
+    background: var(--mood-btn-bg);
+    color: #ffffff;
+    border-color: color-mix(in srgb, var(--mood-accent) 68%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
   .agy-btn-primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--pt-primary) 22%, var(--pt-card));
-    border-color: var(--pt-primary);
+    border-color: var(--mood-accent);
+    box-shadow: var(--mood-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   }
   .agy-stage {
     position: relative;
@@ -145,7 +175,7 @@
     padding: 16px 20px 24px;
     overflow-y: auto;
     overflow-x: hidden;
-    background: var(--pt-bg);
+    background: transparent;
   }
   .agy-stage > * {
     width: 100%;
@@ -154,8 +184,9 @@
   .agy-guide {
     padding: 12px 16px;
     border-radius: 12px;
-    background: var(--pt-card);
-    border: 1px solid var(--pt-border);
+    background: var(--glass-card);
+    border: 1px solid var(--glass-card-border);
+    box-shadow: var(--glass-card-shadow);
     color: var(--pt-muted);
     font-size: 12.5px;
     line-height: 1.55;
@@ -169,8 +200,9 @@
   }
   .agy-pricing-card {
     border-radius: 12px;
-    background: var(--pt-card);
-    border: 1px solid var(--pt-border);
+    background: var(--glass-card);
+    border: 1px solid var(--glass-card-border);
+    box-shadow: var(--glass-card-shadow);
     color: var(--pt-fg);
     font-size: 12.5px;
     overflow: hidden;
@@ -220,11 +252,11 @@
     display: inline-flex;
     align-items: center;
     min-height: 32px;
-    border: 1px solid var(--pt-border);
+    border: 1px solid var(--input-border);
     border-radius: 9999px;
     padding: 2px;
     gap: 2px;
-    background: color-mix(in oklab, var(--pt-secondary) 40%, transparent);
+    background: var(--input-bg);
     flex-wrap: wrap;
   }
   .agy-skin-tab {
@@ -237,15 +269,16 @@
     font: inherit;
     font-size: 12px;
     cursor: pointer;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out), transform 120ms var(--ease-out);
   }
   .agy-skin-tab:hover {
     color: var(--pt-fg);
     background: color-mix(in srgb, var(--pt-fg) 6%, transparent);
   }
   .agy-skin-tab[aria-pressed="true"] {
-    background: var(--pt-secondary);
+    background: var(--mood-accent-soft);
     color: var(--pt-fg);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mood-accent) 45%, transparent), inset 0 1px 0 var(--mood-rim);
     font-weight: 500;
   }
   .agy-pricing-summary {

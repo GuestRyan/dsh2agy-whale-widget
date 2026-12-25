@@ -14,7 +14,7 @@
 - `dsh2agy-whale-widget/`：完整自包含插件目录：
   - `plugin.json` / `mcp_config.json`：插件元数据（`0.4.4.3`）与 MCP 启动配置（`dist/mcp-server.mjs`）。
   - `LICENSE` / `NOTICE.md` / `PROVENANCE.md`：MIT 许可（保留 `MeteorNOX` 与 `GuestRyan`）、上游归属与素材授权说明（含公开分发前 `default.png` 原 `jwc` 皮肤及衍生图标 `icon.png` 版权提示）。
-  - `sidecars/whale/`：常驻 Sidecar（`sidecar.json` + `main.mjs`，展示名 `小江挂件`），负责全局窗口悬浮挂载、辅助栏状态页面（每 30 秒自动刷新）与周重置自动续跑状态控制。
+  - `sidecars/whale/`：常驻 Sidecar（`sidecar.json` + `main.mjs`，`has_web_ui: false`），负责后台全局窗口悬浮挂载与周重置自动续跑状态控制；左侧边栏设置面板统一由 `dsh2agy-native-panels` 托管并按 `TCB_Style_S1` 规范渲染。
   - `dist/`：`mcp-server.mjs` 与单文件自包含 MCP App `whale-app.html`。
   - `lib/`：
     - `antigravity-quota.mjs`：直连 Antigravity Language Server RPC 与渲染层快照读取 5小时 / 本周额度。
