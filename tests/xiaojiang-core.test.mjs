@@ -164,6 +164,15 @@ test('host 支持默认音效、自定义音效/气泡 CRUD、旧数据迁移及
     const frameRes = await host.invokeRoute({ method: 'GET', url: '/xiaojiang/role-image.webp?id=default&frame=eat' })
     assert.equal(frameRes.status, 200)
     assert.equal(frameRes.headers['content-type'], 'image/webp')
+
+    // Security regression: reject path-traversal deletes & raw non-data-URL uploads
+    for (const delRoute of ['/xiaojiang/role-delete.json', '/xiaojiang/bubble-img-delete.json', '/xiaojiang/audio-delete.json']) {
+      const bad = await host.invokeRoute({ method: 'POST', url: delRoute, body: JSON.stringify({ id: '../../escape' }) })
+      assert.equal(bad.status, 400, `${delRoute} must reject traversal id`)
+    }
+    const rawUpload = await host.invokeRoute({ method: 'POST', url: '/xiaojiang/audio-upload.json', body: JSON.stringify({ name: 'bad', dataUrl: Buffer.from('not-data-url').toString('base64') }) })
+    assert.equal(rawUpload.status, 400)
+    assert.equal(fs.existsSync(path.join(dataDir, '.legacy-migrated.json')), true)
   } finally {
     server.close()
     fs.rmSync(tmp, { recursive: true, force: true })
