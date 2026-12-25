@@ -263,15 +263,15 @@ test('全皮肤锚点、猫骑江联动切锚点、左贴边防倒字 CSS 与动
   r.sandbox.currentRole = { id: 'default', name: '默认', url: '/dsh-whale/image.png' }
   r.sandbox.dshwPilotCatActive = false
   r.run('dshwSyncHairpin()')
-  assert.equal(r.sandbox.dshwHairpinEl.style.left, '25%')
-  assert.equal(r.sandbox.dshwHairpinEl.style.top, '25%')
+  assert.equal(r.sandbox.dshwHairpinEl.style.left, '24%')
+  assert.equal(r.sandbox.dshwHairpinEl.style.top, '22%')
   assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-role'), 'default')
 
   // default + 临时猫骑江联动
   r.sandbox.dshwPilotCatActive = true
   r.run('dshwSyncHairpin()')
   assert.equal(r.sandbox.dshwHairpinEl.style.left, '52.8%')
-  assert.equal(r.sandbox.dshwHairpinEl.style.top, '22%')
+  assert.equal(r.sandbox.dshwHairpinEl.style.top, '20%')
   assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-role'), 'cat_ride_jiang')
 
   // yo
@@ -279,16 +279,18 @@ test('全皮肤锚点、猫骑江联动切锚点、左贴边防倒字 CSS 与动
   r.sandbox.currentRole = { id: 'yo', name: 'yo', url: '/dsh-whale/role-image.png?id=yo' }
   r.run('dshwSyncHairpin()')
   assert.equal(r.sandbox.dshwHairpinEl.style.left, '27%')
-  assert.equal(r.sandbox.dshwHairpinEl.style.top, '29%')
+  assert.equal(r.sandbox.dshwHairpinEl.style.top, '26%')
   assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-role'), 'yo')
 
   // 自定义皮肤回落 _fallback
   r.sandbox.currentRole = { id: 'custom_skin', name: '自定义', url: '/dsh-whale/role-image.png?id=custom_skin' }
   r.run('dshwSyncHairpin()')
-  assert.equal(r.sandbox.dshwHairpinEl.style.left, '28%')
-  assert.equal(r.sandbox.dshwHairpinEl.style.top, '26%')
+  assert.equal(r.sandbox.dshwHairpinEl.style.left, '27%')
+  assert.equal(r.sandbox.dshwHairpinEl.style.top, '23%')
 
-  // CSS 防倒字与禁用规则核验
+  // 尺寸与字号清晰度核验 + CSS 防倒字与禁用规则核验
+  assert.ok(r.body.includes('.dshwv-hairpin{position:absolute;width:44%;min-width:48px;aspect-ratio:96/44;'))
+  assert.ok(r.body.includes('font-size="22"'))
   assert.ok(r.body.includes('.dshwv-root.dshwv-left .dshwv-hairpin-text{transform-box:fill-box;transform-origin:center;transform:scaleX(-1)}'))
   assert.ok(r.body.includes('@media (prefers-reduced-motion: reduce){.dshwv-hairpin{transition:none}}'))
   const hpCssSlice = r.body.slice(r.body.indexOf('.dshwv-hairpin-layer{'), r.body.indexOf('@media (prefers-reduced-motion: reduce){.dshwv-hairpin{transition:none}}') + 80)
