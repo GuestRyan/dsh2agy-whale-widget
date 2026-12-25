@@ -7,7 +7,7 @@ import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
 import { buildAdaptedWhaleWidgetBody } from '../lib/whale-client-adapter.mjs'
 import { readOverlaySettings, writeOverlaySettings } from '../lib/antigravity-quota.mjs'
-import { createWhaleHost } from '../lib/whale-host.mjs'
+import { createWhaleHost, readConversationActiveModel } from '../lib/whale-host.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SKIN_DIR = path.join(ROOT, 'assets', 'skins')
@@ -51,7 +51,7 @@ function makeMockEl(tag = 'div') {
   return el
 }
 
-function createHairpinRuntime() {
+function createHairpinRuntime(options = {}) {
   const body = buildAdaptedWhaleWidgetBody()
   const start = body.indexOf('// ===== DSHW_HAIRPIN_ENGINE BEGIN =====')
   const end = body.indexOf('// ===== DSHW_HAIRPIN_ENGINE END =====')
@@ -63,29 +63,57 @@ function createHairpinRuntime() {
   const observers = []
   const bodyEl = makeMockEl('div')
   let activeModelText = ''
+  let stopVisible = false
+  let pathname = '/c/152a796c-709c-4035-9c4c-0c27ecbe852e'
+  let nowMs = 10000
+  const fetchCalls = []
   const modelBtn = {
+    offsetWidth: 120,
+    offsetHeight: 28,
+    closest: (sel) => (String(sel).includes('agent-input-box') ? {} : null),
     get textContent() { return activeModelText },
     getAttribute(k) { return k === 'aria-label' ? activeModelText : null },
   }
-  const win = { __dshwDisposeHooks: [] }
+  const stopBtn = {
+    offsetWidth: 28,
+    offsetHeight: 28,
+    closest: () => null,
+  }
+  const win = {
+    __dshwDisposeHooks: [],
+    location: { get pathname() { return pathname } },
+  }
   const doc = {
     body: makeMockEl('body'),
     createElement: (tag) => makeMockEl(tag),
     querySelector: (sel) => (sel === '[data-testid="model-selector-trigger"]' ? (activeModelText ? modelBtn : null) : null),
+    querySelectorAll: (sel) => {
+      if (sel === '[data-testid="model-selector-trigger"]') return activeModelText ? [modelBtn] : []
+      if (String(sel).includes('stop')) return stopVisible ? [stopBtn] : []
+      return []
+    },
   }
   class MockObserver {
     constructor(cb) { this.cb = cb; this.disconnected = false; observers.push(this) }
     observe() {}
     disconnect() { this.disconnected = true }
   }
+  const fetchImpl = options.fetchImpl || (async (url) => {
+    fetchCalls.push(url)
+    return { ok: true, json: async () => ({ ok: true, found: false }) }
+  })
   const sandbox = {
     window: win,
+    location: win.location,
     document: doc,
     body: bodyEl,
     currentRole: { id: 'default', name: '默认', url: '/dsh-whale/image.png' },
     dshwPilotCatActive: false,
+    dshwExpression: { base: 'idle' },
     state: { modelHairpin: true },
     MutationObserver: MockObserver,
+    Date: { now: () => nowMs },
+    fetch: (url, opts) => { fetchCalls.push(url); return fetchImpl(url, opts) },
     setTimeout(fn, ms) { const id = nextTimerId++; timers.push({ id, type: 'timeout', fn, ms, cleared: false }); return id },
     clearTimeout(id) { const t = timers.find((x) => x.id === id); if (t) t.cleared = true },
     setInterval(fn, ms) { const id = nextTimerId++; timers.push({ id, type: 'interval', fn, ms, cleared: false }); return id },
@@ -102,7 +130,11 @@ function createHairpinRuntime() {
     bodyEl,
     timers,
     observers,
+    fetchCalls,
     setDomModel(text) { activeModelText = String(text || '') },
+    setWorking(on) { stopVisible = Boolean(on); sandbox.dshwExpression.base = on ? 'eat' : 'idle' },
+    setPath(p) { pathname = String(p || '/') },
+    advance(ms) { nowMs += ms },
     run: (code) => vm.runInContext(code, ctx),
   }
 }
@@ -292,4 +324,152 @@ test('modelHairpin 开关持久化读写与 HTTP 路由透传', async () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('初始化时序防回归：var 惰性保留且延后初始化，确保启动后立即渲染 Orchestrator 模型发夹', () => {
+  const body = buildAdaptedWhaleWidgetBody()
+  assert.ok(body.includes('var dshwHairpinEl = dshwHairpinEl || null'), 'dshwHairpinEl 必须惰性保留防止被提升覆盖')
+  assert.ok(body.includes('var dshwHairpinLayer = dshwHairpinLayer || null'), 'dshwHairpinLayer 必须惰性保留')
+  assert.ok(body.includes('setTimeout(function () { try { dshwHairpinInit() } catch (err) {} }, 0)'), 'dshwHairpinInit 必须延后至常量初始化之后')
+  assert.ok(body.includes('function dshwEnsureHairpinDom()'), '应提供 DOM 惰性找回/创建函数')
+
+  // 模拟真实脚本顺序：先调用 setTimeout(dshwHairpinInit, 0)，再执行引擎区块赋值，最后执行定时回调
+  const start = body.indexOf('// ===== DSHW_HAIRPIN_ENGINE BEGIN =====')
+  const end = body.indexOf('// ===== DSHW_HAIRPIN_ENGINE END =====')
+  const engineCode = body.slice(start, end)
+  const deferred = []
+  const modelBtn = { offsetWidth: 120, offsetHeight: 28, textContent: 'Orchestrator Gemini Neon 高', closest: () => ({}), getAttribute: () => '' }
+  const bodyEl = makeMockEl('div')
+  const sandbox = {
+    window: { __dshwDisposeHooks: [], location: { pathname: '/c/abc123456' } },
+    document: {
+      body: makeMockEl('body'),
+      createElement: (tag) => makeMockEl(tag),
+      querySelector: () => modelBtn,
+      querySelectorAll: (sel) => (sel === '[data-testid="model-selector-trigger"]' ? [modelBtn] : []),
+    },
+    body: bodyEl,
+    currentRole: { id: 'default', name: '默认', url: '/dsh-whale/image.png' },
+    dshwPilotCatActive: false,
+    state: { modelHairpin: true },
+    setTimeout: (fn, ms) => { deferred.push({ fn, ms }); return deferred.length },
+    clearTimeout() {},
+    setInterval: () => 1,
+    clearInterval() {},
+  }
+  const ctx = vm.createContext(sandbox)
+  vm.runInContext(engineCode + '\nsetTimeout(function () { dshwHairpinInit() }, 0)', ctx)
+  assert.equal(deferred[0].ms, 0)
+  deferred[0].fn()
+  assert.ok(sandbox.dshwHairpinEl, '延后初始化后发夹 DOM 引用不得为 null')
+  assert.equal(sandbox.dshwHairpinEl.getAttribute('data-element'), 'neon')
+  assert.equal(sandbox.dshwHairpinEl.getAttribute('data-phase'), 'plan')
+  assert.equal(sandbox.dshwHairpinEl.classList.contains('is-visible'), true)
+})
+
+test('readConversationActiveModel 与 /dsh-whale/active-model.json 准确区分规划期与执行期并拒绝路径穿越', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whale-active-model-'))
+  const cid = 'conv-12345678-abcd'
+  const logDir = path.join(dir, 'brain', cid, '.system_generated', 'logs')
+  fs.mkdirSync(logDir, { recursive: true })
+  const logFile = path.join(logDir, 'transcript.jsonl')
+  const writeLines = (arr) => fs.writeFileSync(logFile, arr.map((x) => JSON.stringify(x)).join('\n') + '\n', 'utf8')
+
+  try {
+    // 1. 路径穿越与缺失会话
+    assert.equal(readConversationActiveModel({ cid: '../etc/passwd', appDataDir: dir }).found, false)
+    assert.equal(readConversationActiveModel({ cid: 'missing-cid-999', appDataDir: dir }).found, false)
+
+    // 2. 规划期（仅 Plan 模型）
+    writeLines([
+      { type: 'USER_INPUT' },
+      { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-high' },
+    ])
+    const planOnly = readConversationActiveModel({ cid, appDataDir: dir })
+    assert.equal(planOnly.found, true)
+    assert.equal(planOnly.model, 'gemini-4-neon-high')
+    assert.equal(planOnly.planModel, 'gemini-4-neon-high')
+    assert.equal(planOnly.workModel, '')
+    assert.equal(planOnly.phase, 'plan')
+
+    // 3. 执行期（Plan -> Work）
+    writeLines([
+      { type: 'USER_INPUT' },
+      { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-high' },
+      { type: 'GENERIC' },
+      { type: 'PLANNER_RESPONSE', model: 'gemini-helium-xhigh' },
+    ])
+    const working = readConversationActiveModel({ cid, appDataDir: dir })
+    assert.equal(working.model, 'gemini-helium-xhigh')
+    assert.equal(working.planModel, 'gemini-4-neon-high')
+    assert.equal(working.workModel, 'gemini-helium-xhigh')
+    assert.equal(working.phase, 'work')
+
+    // 4. 评审切回规划期（Plan -> Work -> Plan）
+    writeLines([
+      { type: 'USER_INPUT' },
+      { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-high' },
+      { type: 'PLANNER_RESPONSE', model: 'gemini-helium-xhigh' },
+      { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-high' },
+    ])
+    const backPlan = readConversationActiveModel({ cid, appDataDir: dir })
+    assert.equal(backPlan.model, 'gemini-4-neon-high')
+    assert.equal(backPlan.planModel, 'gemini-4-neon-high')
+    assert.equal(backPlan.workModel, 'gemini-helium-xhigh')
+    assert.equal(backPlan.phase, 'plan')
+
+    // 5. HTTP 路由实测
+    const host = await createWhaleHost({ dataDir: dir, pilotHome: path.join(dir, 'pilot'), appDataDir: dir })
+    try {
+      const resp = JSON.parse((await host.invokeWhaleRoute({ method: 'GET', url: `/dsh-whale/active-model.json?cid=${cid}` })).bodyText)
+      assert.equal(resp.ok, true)
+      assert.equal(resp.found, true)
+      assert.equal(resp.model, 'gemini-4-neon-high')
+      assert.equal(resp.phase, 'plan')
+      const badResp = JSON.parse((await host.invokeWhaleRoute({ method: 'GET', url: '/dsh-whale/active-model.json?cid=..%2Fsecret' })).bodyText)
+      assert.equal(badResp.found, false)
+    } finally {
+      host.dispose()
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('客户端 Orchestrator 动态切换：空闲戴 Plan，工作期拉取 Work 自动换夹，结束恢复 Plan，非 Gemini 隐藏', async () => {
+  let apiPayload = { ok: true, found: true, cid: '152a796c-709c-4035-9c4c-0c27ecbe852e', model: 'gemini-helium-xhigh', planModel: 'gemini-4-neon-high', workModel: 'gemini-helium-xhigh', phase: 'work' }
+  const r = createHairpinRuntime({
+    fetchImpl: async () => ({ ok: true, json: async () => apiPayload }),
+  })
+  const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+  // 非工作期选中 Orchestrator Gemini Neon 高 -> 立即戴 Ne (plan) 且不轮询日志接口
+  r.setWorking(false)
+  r.setDomModel('Orchestrator Gemini Neon 高')
+  r.run('dshwSyncHairpin()')
+  assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-element'), 'neon')
+  assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-phase'), 'plan')
+  assert.equal(r.fetchCalls.length, 0)
+
+  // 进入工作期 -> 拉取 active-model.json 自动切换为 He (work)
+  r.advance(2000)
+  r.setWorking(true)
+  r.run('dshwSyncHairpin()')
+  await flush()
+  await flush()
+  assert.ok(r.fetchCalls.length >= 1, '工作期 Orchestrator 应查询 active-model.json')
+  assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-element'), 'helium')
+  assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-phase'), 'work')
+
+  // 回到非工作期 -> 立刻恢复选择器 Plan 模型 Ne (plan)
+  r.setWorking(false)
+  r.run('dshwSyncHairpin()')
+  assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-element'), 'neon')
+  assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-phase'), 'plan')
+
+  // 非工作期切换 Claude Opus 5.5 -> 立刻隐藏发夹
+  r.setDomModel('Claude Opus 5.5')
+  r.run('dshwSyncHairpin()')
+  assert.equal(r.sandbox.dshwHairpinEl.getAttribute('data-element'), '')
+  assert.equal(r.sandbox.dshwHairpinEl.classList.contains('is-visible'), false)
 })
