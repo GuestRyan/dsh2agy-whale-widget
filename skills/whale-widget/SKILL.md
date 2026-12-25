@@ -1,7 +1,7 @@
 ---
 name: whale-widget
 description: >-
-  Antigravity 小江挂件（dsh2agy-whale-widget V0.5.4.3）指南：零依赖独立运行、全窗口全局悬浮挂件、5小时与本周额度每 30 秒实时监控、周额度重置自动续跑（individual quota reached）、Antigravity 6款模型按词元定价估算、今日与近7天词元统计（词元/toks单位切换）、底部三色纯数值栏与默认（原jwc）/小鲸鱼双皮肤持久化。
+  Antigravity 小江挂件（dsh2agy-whale-widget V0.5.4.3）指南：零依赖独立运行、全窗口全局悬浮挂件、5小时与本周额度每 30 秒实时监控、周额度重置自动续跑（individual quota reached）、Antigravity 6款模型按词元定价估算、今日与近7天词元统计（词元/toks单位切换）、底部三色纯数值栏、Gemini 模型元素 BB 发夹（H/He/C/Ne/Ar）与默认（原jwc）/yo/猫骑江皮肤持久化。
 ---
 
 # 小江挂件 (`dsh2agy-whale-widget` V0.5.4.3)
@@ -18,10 +18,11 @@ description: >-
 2. **底部动态变色纯数值栏（不遮挡角色）**：
    - 位于角色图标下方，仅显示三个纯数值、无文字标签：百分比随余量动态变色（`>75%` 绿、`50-75%` 蓝、`25-50%` 黄、`5-25%` 红、`0-5%` 红色缓慢闪烁），词元默认白色 `#ffffff`。
    - 内置音效仅保留 `小黄鸭` 与 `音效1`。
-3. **双皮肤持久化（`prefs.json`）**：
-   - 默认皮肤为 **`默认`**（原 `jwc` 角色，`assets/skins/default.png`），内置 **`小鲸鱼`**（`assets/skins/whale_classic.png`）与 **`猫骑江`**（`assets/skins/cat_ride_jiang.png`）。
+3. **多皮肤持久化（`prefs.json`）与 Gemini 模型发夹**：
+   - 默认皮肤为 **`默认`**（原 `jwc` 角色，`assets/skins/default.png`），内置 **`yo`**（`assets/skins/yo.png`）与 **`猫骑江`**（`assets/skins/cat_ride_jiang.png`）；已彻底移除 `whale_classic`（小鲸鱼）皮肤。
    - 切换皮肤后自动持久化至 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`，跨重启与新开窗口自动保留。
    - 联动 `agy-dsh-pilot`：当当前选择皮肤为 **`默认`** 且已派发任务至 DSH 运行中时，悬浮挂件自动切换为 **`猫骑江`**，全部 DSH 任务结束后自动恢复为 **`默认`**；其他皮肤不受影响。
+   - **Gemini 模型元素 BB 发夹**：仅在 Gemini 元素模型（`H` / `He` / `C` / `Ne` / `Ar`）下于全部皮肤头顶佩戴对应配色的二次元亚克力 BB 夹，其他厂商模型自动隐藏；支持在挂件菜单与控制面板开关。
 4. **周额度重置自动续跑（`auto-resume-state.json`）**：
    - 分别跟踪 `gemini.weekly` 与 `thirdParty.weekly` 重置窗口，并扫描近 7 天 `transcript.jsonl` 中因 `individual quota reached` 停止的对话。
    - 重置后在页面空闲时优先点击错误区域原生继续/重试按钮，兜底向输入框填入提示词（默认 `'继续'`）发送；具备同事件去重、5 分钟会话冷却与单次重置最多 5 任务限制。
@@ -40,7 +41,7 @@ description: >-
 
 ## MCP 工具
 
-- **`whale_open_widget`**：打开交互式控制面板，支持切换 `默认` / `小鲸鱼` / `猫骑江` 皮肤、切换 `词元` / `toks` 单位、开关全局悬浮显示与查看 6 款模型定价与消费估算。
+- **`whale_open_widget`**：打开交互式控制面板，支持切换 `默认` / `yo` / `猫骑江` 皮肤、开关 `Gemini 模型发夹`、切换 `词元` / `toks` 单位、开关全局悬浮显示与查看 6 款模型定价与消费估算。
 - **`whale_balance_status`**：查询脱敏后的 5小时 / 本周额度、今日及近 7 天词元消耗、分模型消费估算与当前皮肤状态。
 - **`whale_usage_ledger`**：只读查询最近 7 天 Antigravity 对话每日词元消耗明细（支持按日期与天数过滤）。
 

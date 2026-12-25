@@ -19,7 +19,7 @@ const MCP_PATH = path.join(ROOT, 'dist', 'mcp-server.mjs')
 const CAT_URL = '/dsh-whale/role-image.png?id=cat_ride_jiang'
 const ROLES = [
   { id: 'default', name: '默认', url: '/dsh-whale/image.png' },
-  { id: 'whale_classic', name: '小鲸鱼', url: '/dsh-whale/role-image.png?id=whale_classic' },
+  { id: 'yo', name: 'yo', url: '/dsh-whale/role-image.png?id=yo' },
   { id: 'cat_ride_jiang', name: '猫骑江', url: '/dsh-whale/role-image.png?id=cat_ride_jiang' },
 ]
 

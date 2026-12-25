@@ -102,10 +102,10 @@ test('联动开关关闭、非默认持久皮肤或猫骑江图片缺失时不�
   assert.equal(off.overrideRoleId, null)
   assert.equal(off.overrideUrl, null)
   assert.equal(off.linkedSkinAutoSwitch, false)
-  const custom = readPilotDispatchStatus({ pilotHome: dir, selectedRole: 'whale_classic' })
+  const custom = readPilotDispatchStatus({ pilotHome: dir, selectedRole: 'yo' })
   assert.equal(custom.active, true)
   assert.equal(custom.overrideRoleId, null)
-  assert.equal(custom.selectedRole, 'whale_classic')
+  assert.equal(custom.selectedRole, 'yo')
   const missing = readPilotDispatchStatus({ pilotHome: dir, catSkinAvailable: false })
   assert.equal(missing.active, true)
   assert.equal(missing.overrideRoleId, null)
@@ -145,7 +145,7 @@ test('GemLatch/Gemini 派发的任务不触发猫骑江，仅 agy 派发任务�
 
 const ROLES = [
   { id: 'default', name: '默认', url: IMG_URL },
-  { id: 'whale_classic', name: '小鲸鱼', url: '/dsh-whale/role-image.png?id=whale_classic' },
+  { id: 'yo', name: 'yo', url: '/dsh-whale/role-image.png?id=yo' },
   { id: 'cat_ride_jiang', name: '猫骑江', url: CAT_URL },
 ]
 
@@ -226,10 +226,10 @@ test('适配后的角色运行时以幂等对账切到猫骑江、容忍异步�
   assert.equal(ctx.dshwLogicalSpriteUrl, IMG_URL)
   assert.equal(runtime.labels.at(-1), '默认')
   assert.equal(runtime.hitChecks.at(-1), IMG_URL)
-  vm.runInContext("applyRole('whale_classic', '小鲸鱼', '/dsh-whale/role-image.png?id=whale_classic', true)", ctx)
+  vm.runInContext("applyRole('yo', 'yo', '/dsh-whale/role-image.png?id=yo', true)", ctx)
   count = runtime.imgWrites.length
   vm.runInContext('dshwApplyPilotOverride(true)', ctx)
-  assert.equal(ctx.currentRole.id, 'whale_classic')
+  assert.equal(ctx.currentRole.id, 'yo')
   assert.equal(ctx.img.src, ROLES[1].url)
   assert.equal(runtime.imgWrites.length, count, '非默认皮肤不能被联动覆盖')
   assert.ok(!runtime.labels.at(-1).includes('临时'))
@@ -258,9 +258,9 @@ test('loadRoles 的异步响应与余额刷新不会覆盖进行中的临时皮�
   assert.equal(ctx.currentRole.id, 'default')
   assert.equal(ctx.img.src, IMG_URL)
   assert.equal(runtime.labels.at(-1), '默认')
-  serverRole = 'whale_classic'
+  serverRole = 'yo'
   vm.runInContext('loadRoles()', ctx); await flush()
-  assert.equal(ctx.currentRole.id, 'whale_classic')
+  assert.equal(ctx.currentRole.id, 'yo')
   assert.equal(ctx.img.src, ROLES[1].url)
 })
 
@@ -344,7 +344,7 @@ test('生成签名绑定版本与完整模板，脚本可执行且同签名健�
   assert.equal(computeOverlayBuildSig({ version: '0.5.4.3' }), sig)
   assert.notEqual(computeOverlayBuildSig({ version: '0.2.4.3' }), sig, '模板版本变化必须改变签名')
   const scriptA = buildGlobalOverlayClientScript({ version: '0.5.4.3', initialRoleId: 'default', bridgeToken: 'tok-a' })
-  const scriptB = buildGlobalOverlayClientScript({ version: '0.5.4.3', initialRoleId: 'whale_classic', bridgeToken: 'tok-b' })
+  const scriptB = buildGlobalOverlayClientScript({ version: '0.5.4.3', initialRoleId: 'yo', bridgeToken: 'tok-b' })
   new vm.Script(scriptA, { filename: 'global-overlay-client.js' })
   new vm.Script(scriptB, { filename: 'global-overlay-client-b.js' })
   assert.match(scriptA, new RegExp('const VERSION = "0\\.5\\.4\\.3";'))
@@ -512,13 +512,13 @@ test('dist 侧栏内嵌兜底按 pilot-status 临时显示猫骑江并恢复，�
   await ids.get('agy-linked-skin-btn').listeners.get('click')[0]()
   assert.equal(config.settings.linkedSkinAutoSwitch, true)
   assert.equal(linkBtn.textContent, '已开启')
-  rolesPayload.selectedRole = 'whale_classic'
-  pilotResponse = { ok: true, active: true, activeCount: 1, selectedRole: 'whale_classic', linkedSkinAutoSwitch: true, overrideRoleId: null, overrideUrl: null }
+  rolesPayload.selectedRole = 'yo'
+  pilotResponse = { ok: true, active: true, activeCount: 1, selectedRole: 'yo', linkedSkinAutoSwitch: true, overrideRoleId: null, overrideUrl: null }
   await run('__syncRolesOnly()')
   await run('__syncPilotNow(true)')
-  assert.equal(button('whale_classic').getAttribute('aria-pressed'), 'true')
-  assert.equal(button('whale_classic').dataset.persisted, 'true')
+  assert.equal(button('yo').getAttribute('aria-pressed'), 'true')
+  assert.equal(button('yo').dataset.persisted, 'true')
   assert.equal(button('cat_ride_jiang').textContent, '猫骑江')
   assert.equal(button('cat_ride_jiang').getAttribute('aria-pressed'), 'false')
-  assert.equal(linkNote.textContent, '当前手动皮肤为「小鲸鱼」；联动仅在「默认」皮肤下生效')
+  assert.equal(linkNote.textContent, '当前手动皮肤为「yo」；联动仅在「默认」皮肤下生效')
 })

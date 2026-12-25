@@ -17,5 +17,5 @@
 - 彻底剥离原运行时外部依赖，由自包含 Node.js ESM 本地宿主（`lib/whale-host.mjs`）统一管理配置，状态持久化于 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget`；与 `agy-powertools` 保持**零依赖、完全独立**。
 - 额度读取（`lib/antigravity-quota.mjs`）直连 Antigravity Language Server RPC 与渲染层快照（默认每 30 秒自动刷新）；词元统计（`lib/antigravity-tokens.mjs`）直接读取 Antigravity 原生 `transcript.jsonl`，`agy-powertools` 不参与运行链路。
 - 内置 Antigravity 6 款模型（Gemini 4 Carbon / Argon / Neon / Hydrogen 与 Claude Opus 5.5 / Sonnet 5.5）按词元（Token）标准定价表与消费估算（`lib/antigravity-pricing.mjs`）。
-- 气泡文案精简为 `5小时 [百分比]` / `本周 [百分比]` / `今日 [词元 | K/M/B toks]`，底部状态栏按百分比阈值（>75% 绿、50–75% 蓝、25–50% 黄、5–25% 红、0–5% 红色缓慢闪烁）动态变色且词元默认白色（无文字标签），内置 `小黄鸭` 与 `音效1` 两组音效，默认皮肤设为 `默认`（原 `jwc` 角色）并内置 `小鲸鱼` 经典皮肤。
-- 新增周额度重置自动续跑状态机（`lib/quota-auto-resume.mjs`），支持在周额度重置后自动继续因 `individual quota reached` 停止的任务，并通过独立去重与冷却机制避免重复触发。
+- 气泡文案精简为 `5小时 [百分比]` / `本周 [百分比]` / `今日 [词元 | K/M/B toks]`，底部状态栏按百分比阈值（>75% 绿、50–75% 蓝、25–50% 黄、5–25% 红、0–5% 红色缓慢闪烁）动态变色且词元默认白色（无文字标签），内置 `小黄鸭` 与 `音效1` 两组音效，默认皮肤设为 `默认`（原 `jwc` 角色），并提供 `yo` 与 `猫骑江` 皮肤；已移除上游 `whale_classic.png`（小鲸鱼）皮肤图像。
+- 新增 Gemini 模型元素 BB 发夹（内联 SVG，仅 Gemini `H`/`He`/`C`/`Ne`/`Ar` 模型显示，全皮肤头顶锚点并支持开关持久化）以及周额度重置自动续跑状态机（`lib/quota-auto-resume.mjs`），通过独立去重与冷却机制避免重复触发。

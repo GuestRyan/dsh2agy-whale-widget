@@ -42,8 +42,9 @@
 | `claude-sonnet-5-5` | Claude Sonnet 5.5 | $2.00 | $0.10 | $2.50 | $10.00 | 合作模型 |
 
 3. **多皮肤预置、联动与持久化切换**
-   - 默认皮肤为 **`默认`**（原 `jwc` 角色，`assets/skins/default.png`），内置 **`小鲸鱼`**（`assets/skins/whale_classic.png`）、**`猫骑江`**（`assets/skins/cat_ride_jiang.png`）与候选皮肤 **`yo`**（`assets/skins/yo.png`）。
-   - **`默认` 与 `yo` 支持五帧表情联动**（参考 antigravity-observer）：待机 `idle`（`default.png` / `yo.png`）、AI 思考或生成中 `eat`（吃大米，`default_eat.png` / `yo_eat.png`）、审查确认或提问等待 `wait`（鼓嘴 `><`，`default_wait.png` / `yo_wait.png`）、戳一下 `xd`（Q 弹 `><`，`default_xd.png` / `yo_xd.png`）、对话完成或三连戳 `grin`（呲牙笑，`default_grin.png` / `yo_grin.png`）。差分帧图可放置于用户数据目录 `roles/<角色ID>_<帧>.png` 或内置 `assets/skins/<角色ID>_<帧>.png`；缺图、非法帧名或尚未提供时无感回退到该角色默认主图，不产生 404 或报错。`小鲸鱼`、`猫骑江` 等无差分皮肤保持原样。
+   - 默认皮肤为 **`默认`**（原 `jwc` 角色，`assets/skins/default.png`），内置 **`猫骑江`**（`assets/skins/cat_ride_jiang.png`）与候选皮肤 **`yo`**（`assets/skins/yo.png`）；已彻底移除旧版 `小鲸鱼`（`whale_classic`）皮肤以规避版权风险，启动时会自动清理历史数据目录中的对应残留并回退至 `默认`。
+   - **`默认` 与 `yo` 支持五帧表情联动**（参考 antigravity-observer）：待机 `idle`（`default.png` / `yo.png`）、AI 思考或生成中 `eat`（吃大米，`default_eat.png` / `yo_eat.png`）、审查确认或提问等待 `wait`（鼓嘴 `><`，`default_wait.png` / `yo_wait.png`）、戳一下 `xd`（Q 弹 `><`，`default_xd.png` / `yo_xd.png`）、对话完成或三连戳 `grin`（呲牙笑，`default_grin.png` / `yo_grin.png`）。差分帧图可放置于用户数据目录 `roles/<角色ID>_<帧>.png` 或内置 `assets/skins/<角色ID>_<帧>.png`；缺图、非法帧名或尚未提供时无感回退到该角色默认主图，不产生 404 或报错。`猫骑江` 等无差分皮肤保持原样。
+   - **Gemini 模型元素 BB 发夹（默认开启）**：实时读取当前 Antigravity 模型选择器，仅在 Gemini 元素模型（`Hydrogen` → `H` / `Helium` → `He` / `Carbon` → `C` / `Neon` → `Ne` / `Argon` → `Ar`，含 `Orchestrator` 变体）下于全部皮肤头顶佩戴对应配色的二次元亚克力 BB 夹（左贴边自动防镜像倒字），Claude / GPT / 第三方模型自动隐藏；可在挂件 `☰` 菜单与控制面板开关。
    - 联动 `agy-dsh-pilot`：当前选择为 **`默认`** 时，一旦有任务派发至 DSH 运行即自动切换为 **`猫骑江`**（优先级最高），任务完成后自动恢复 `默认`；其他皮肤不受影响。
    - 皮肤选择实时持久化至 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`，重启 Antigravity 或新建工作区窗口后自动恢复。
 4. **周额度重置自动续跑（`individual quota reached`）**
@@ -58,7 +59,7 @@
 - [plugin.json](plugin.json) / [mcp_config.json](mcp_config.json)：插件清单（`0.5.4.3`）与 MCP Server 启动配置
 - [INSTALL_GUIDE.md](INSTALL_GUIDE.md)：面向用户与 Agent 的完整安装及自检指南
 - [LICENSE](LICENSE) / [NOTICE.md](NOTICE.md) / [PROVENANCE.md](PROVENANCE.md)：MIT 协议、上游归属与素材授权范围说明
-- `assets/skins/`：预置皮肤包（`default.png` 默认、`yo.png` 候选皮肤、`whale_classic.png` 小鲸鱼、`cat_ride_jiang.png` 猫骑江、`roles.json`；五帧差分图为各角色 `<角色ID>_<帧>.png`）
+- `assets/skins/`：预置皮肤包（`default.png` 默认、`yo.png` 候选皮肤、`cat_ride_jiang.png` 猫骑江、`roles.json`；五帧差分图为各角色 `<角色ID>_<帧>.png`）
 - `assets/media/`：内置运行时音效（`小黄鸭` 与 `音效1`）及动图素材（`.gif`）
 - `assets/whale-widget-core.js`：前端核心渲染脚本（MIT）
 - `dist/`：`mcp-server.mjs` 与轻量自包含 MCP App `whale-app.html`；内嵌挂件核心由 `/dsh-whale/widget-core.js` 按需加载。
@@ -76,7 +77,7 @@
 使用 Node.js 24 运行内置测试，覆盖 DSH 派发状态读取、临时皮肤切换与恢复、宿主脚本签名变化后的重注、侧栏与内嵌挂件的联动状态展示、五帧表情与多角色帧图路由，以及首屏快照和资源加载性能：
 
 ```powershell
-node --test tests/whale-linked-skin.test.mjs tests/global-window-host.test.mjs tests/widget-performance.test.mjs tests/native-bridge.test.mjs tests/whale-expressions.test.mjs
+node --test tests/whale-linked-skin.test.mjs tests/global-window-host.test.mjs tests/widget-performance.test.mjs tests/native-bridge.test.mjs tests/whale-expressions.test.mjs tests/whale-model-hairpin.test.mjs
 ```
 
 ## 性能与按需加载

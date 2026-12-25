@@ -28,7 +28,7 @@
   - `assets/`：
     - `assets/icon.png`：插件图标。
     - `assets/whale-widget-core.js`：前端核心挂件脚本。
-    - `assets/skins/`：预置皮肤 `default.png`（默认即原 `jwc` 角色）、`yo.png`（`yo` 候选皮肤）、`whale_classic.png`（小鲸鱼）、`cat_ride_jiang.png`（猫骑江）与 `roles.json`；`默认` 与 `yo` 各附五帧差分图 `<角色ID>_<帧>.png`（待机为主图，另含 `eat` / `wait` / `xd` / `grin`）。
+    - `assets/skins/`：预置皮肤 `default.png`（默认即原 `jwc` 角色）、`yo.png`（`yo` 候选皮肤）、`cat_ride_jiang.png`（猫骑江）与 `roles.json`；`默认` 与 `yo` 各附五帧差分图 `<角色ID>_<帧>.png`（待机为主图，另含 `eat` / `wait` / `xd` / `grin`）。已移除 `whale_classic.png`（小鲸鱼）。
     - `assets/media/`：内置音效（仅保留 `小黄鸭` `Ya1/Ya2.mp3` 与 `音效1` `D1/D2.mp3`）与动图（`.gif`）。
 
 ---
@@ -80,8 +80,8 @@ cp -R "<UNPACK_DIR>/dsh2agy-whale-widget/." "$dst/"
 
 ### Step 3：内置皮肤、五帧联动与持久化机制
 
-- 首次启动时，`ensureBundledSkins()` 会非破坏性地将 `assets/skins/roles.json` 中除 `default` 外的内置角色主图（**`yo`** 的 `yo.png`、**`小鲸鱼`** 的 `whale_classic.png`、**`猫骑江`** 的 `cat_ride_jiang.png`）复制到数据目录 `roles/`，并把内置角色补齐到数据目录的 `roles.json` 索引；**`默认`**（原 `jwc` 角色）主图直接读取内置 `assets/skins/default.png`。
-- **`默认` 与 `yo` 支持五帧表情联动**：待机 `idle`（主图）、AI 思考或生成中 `eat`（吃大米）、审查确认或提问等待 `wait`（鼓嘴 `><`）、戳一下 `xd`（Q 弹 `><`）、对话完成或三连戳 `grin`（呲牙笑）。宿主通过 `/dsh-whale/image.png?frame=<帧>` 与 `/dsh-whale/role-image.png?id=<角色ID>&frame=<帧>` 提供差分图：非待机帧优先读取数据目录 `roles/<角色ID>_<帧>.png`，其次读取内置 `assets/skins/<角色ID>_<帧>.png`；缺图或帧名非法时无感回退到该角色默认主图，不产生 404。`小鲸鱼`、`猫骑江` 等无差分皮肤保持原样。
+- 首次启动时，`ensureBundledSkins()` 会非破坏性地将 `assets/skins/roles.json` 中除 `default` 外的内置角色主图（**`yo`** 的 `yo.png`、**`猫骑江`** 的 `cat_ride_jiang.png`）复制到数据目录 `roles/`，并把内置角色补齐到数据目录的 `roles.json` 索引，同时自动清理历史遗留的 `whale_classic` 文件与索引（若当前选中为 `whale_classic` 则回退 `default`）；**`默认`**（原 `jwc` 角色）主图直接读取内置 `assets/skins/default.png`。
+- **`默认` 与 `yo` 支持五帧表情联动**：待机 `idle`（主图）、AI 思考或生成中 `eat`（吃大米）、审查确认或提问等待 `wait`（鼓嘴 `><`）、戳一下 `xd`（Q 弹 `><`）、对话完成或三连戳 `grin`（呲牙笑）。宿主通过 `/dsh-whale/image.png?frame=<帧>` 与 `/dsh-whale/role-image.png?id=<角色ID>&frame=<帧>` 提供差分图：非待机帧优先读取数据目录 `roles/<角色ID>_<帧>.png`，其次读取内置 `assets/skins/<角色ID>_<帧>.png`；缺图或帧名非法时无感回退到该角色默认主图，不产生 404。`猫骑江` 等无差分皮肤保持原样。
 - 切换皮肤后自动调用 `/dsh-whale/role-select.json` 写入 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/prefs.json`（`{ "selectedRole": "..." }`），重启 Antigravity 或新建工作区窗口后自动恢复所选皮肤。
 
 ### Step 4：语法与独立运行校验
@@ -137,7 +137,7 @@ echo "SYNTAX_OK"
    - 菜单面板右上角版本显示为 **`V0.5.4.3`**。
    - 在挂件菜单或控制面板工具栏可切换 `词元（默认）` 与 `K/M/B toks`，以及开启/关闭 `周重置续跑`（默认开启，支持在控制面板与 Sidecar 状态页点击「立即检测」）。
    - 内置音效精简为 `小黄鸭` 与 `音效1`。
-   - 可在 **`默认`**、**`yo`**、**`小鲸鱼`** 与 **`猫骑江`** 皮肤间切换并持久化至 `prefs.json`；选择 `默认` 或 `yo` 时挂件随对话状态切换五帧表情，缺图时回退主图。
+   - 可在 **`默认`**、**`yo`** 与 **`猫骑江`** 皮肤间切换并持久化至 `prefs.json`；选择 `默认` 或 `yo` 时挂件随对话状态切换五帧表情，缺图时回退主图；仅 Gemini 元素模型下会在全皮肤头顶佩戴对应符号 BB 发夹。
 3. **MCP 工具与定价表检查**：
    - 调用 `whale_balance_status`：返回脱敏后的 5小时 / 本周额度、今日及近 7 天词元用量、估算费用与当前皮肤。
    - 调用 `whale_usage_ledger`：只读返回近 7 天每日词元消耗汇总与分模型明细。
@@ -157,5 +157,5 @@ echo "SYNTAX_OK"
 | 现象 | 排查方式 |
 | :--- | :--- |
 | 重启后窗口右下角没有悬浮小江挂件 | 检查 Antigravity 调试端口文件是否存在（Windows: `%APPDATA%\Antigravity\DevToolsActivePort`，macOS: `~/Library/Application Support/Antigravity/DevToolsActivePort`）；检查 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/overlay-settings.json` 中 `globalOverlay` 是否为 `true`。 |
-| 皮肤列表异常或切换未持久保存 | 检查 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/roles/roles.json`、`whale_classic.png` 及 `prefs.json` 读写权限；必要时重启 Sidecar。 |
+| 皮肤列表异常或切换未持久保存 | 检查 `~/.gemini/antigravity/plugin_data/dsh2agy-whale-widget/roles/roles.json` 及 `prefs.json` 读写权限；必要时重启 Sidecar。 |
 | 切换 Antigravity 工作区窗口后挂件未立即出现 | `global-window-host.mjs` 会定期轮询 `DevToolsActivePort` `/json/list`，等待数秒即可自动挂载到新窗口。 |

@@ -112,7 +112,7 @@ test('宿主 /dsh-whale/image.png?frame= 白名单路由：内置帧图直出、
     const fallback = await get('/dsh-whale/image.png?frame=eat')
     assert.equal(fallback.bodyBase64, readSkinB64('default_eat.png'), '删除用户帧图后回退内置帧图')
     // 无差分帧图的角色：缺帧回退到各自主图，不串到 default 帧图
-    for (const id of ['whale_classic', 'cat_ride_jiang']) {
+    for (const id of ['cat_ride_jiang']) {
       for (const q of ['eat', 'grin', 'idle']) {
         const r = await get('/dsh-whale/role-image.png?id=' + id + '&frame=' + q)
         assert.equal(r.status, 200, id + ' ' + q)
@@ -256,13 +256,13 @@ test('xd/grin 短暂覆盖压过 wait/eat；非默认皮肤与猫骑江不受影
   assert.equal(r.snapshot().active, false)
   assert.equal(r.snapshot().frame, 'idle')
   assert.equal(r.run("dshwResolveSpriteUrl('default', IMG_URL)"), CAT_URL)
-  // 非默认皮肤：不参与帧联动
+  // 非默认无差分皮肤：不参与帧联动
   r.run('dshwPilotCatActive = false')
-  r.sandbox.currentRole = { id: 'whale_classic', name: '小鲸鱼', url: '/dsh-whale/role-image.png?id=whale_classic' }
+  r.sandbox.currentRole = { id: 'cat_ride_jiang', name: '猫骑江', url: '/dsh-whale/role-image.png?id=cat_ride_jiang' }
   r.sync()
   assert.equal(r.snapshot().active, false)
   assert.equal(r.snapshot().frame, 'idle')
-  assert.equal(r.run("dshwResolveSpriteUrl('whale_classic', '/dsh-whale/role-image.png?id=whale_classic')"), '/dsh-whale/role-image.png?id=whale_classic')
+  assert.equal(r.run("dshwResolveSpriteUrl('cat_ride_jiang', '/dsh-whale/role-image.png?id=cat_ride_jiang')"), '/dsh-whale/role-image.png?id=cat_ride_jiang')
   // dispose 清理定时器与测试钩子
   const before = r.state.timers.filter((t) => t.type === 'interval').length
   r.dispose()
@@ -291,12 +291,12 @@ test('yo 角色启用五帧联动并拼接到 role-image.png?id=yo，cat_ride_ji
   assert.equal(r.lastImg(), yoUrl + '&frame=eat')
   assert.equal(r.run("dshwResolveSpriteUrl('yo', '" + yoUrl + "')"), yoUrl + '&frame=eat')
   assert.equal(r.run("dshwResolveSpriteUrl('default', IMG_URL)"), CAT_URL)
-  // whale_classic 仍不参与
+  // 自定义无差分皮肤仍不参与
   r.run('dshwPilotCatActive = false')
-  r.sandbox.currentRole = { id: 'whale_classic', name: '小鲸鱼', url: '/dsh-whale/role-image.png?id=whale_classic' }
+  r.sandbox.currentRole = { id: 'custom_skin', name: '自定义', url: '/dsh-whale/role-image.png?id=custom_skin' }
   r.sync()
   assert.equal(r.snapshot().active, false)
-  assert.equal(r.run("dshwResolveSpriteUrl('whale_classic', '/dsh-whale/role-image.png?id=whale_classic')"), '/dsh-whale/role-image.png?id=whale_classic')
+  assert.equal(r.run("dshwResolveSpriteUrl('custom_skin', '/dsh-whale/role-image.png?id=custom_skin')"), '/dsh-whale/role-image.png?id=custom_skin')
 })
 
 test('Review 修复回归：class 前缀选择器、中文按钮、排除挂件自身、同角色切帧不重建命中图、loadRoles 用 dshwSpriteMatches', () => {
