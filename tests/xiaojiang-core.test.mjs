@@ -173,6 +173,19 @@ test('xiaojiang-host 提供 /xiaojiang/* 路由、00–06 音效库、事件总�
     assert.equal((await host.invokeRoute({ method: 'POST', url: '/xiaojiang/audio.json', body: JSON.stringify({ action: 'delete-group', id: '00' }) })).status, 400)
     assert.equal((await host.invokeRoute({ method: 'POST', url: '/xiaojiang/bubble-img-upload.json', body: JSON.stringify({ action: 'delete', id: '../../evil' }) })).status, 400)
     assert.equal((await host.invokeRoute({ method: 'POST', url: '/xiaojiang/bubble-img-upload.json', body: JSON.stringify({ action: 'upload', data: Buffer.from('raw').toString('base64') }) })).status, 400)
+
+    // writeUsageSettings normalizes invalid event selectors immediately on write
+    const badUs = JSON.parse((await host.invokeRoute({ method: 'PUT', url: '/xiaojiang/usage-settings.json', body: JSON.stringify({ taskEnd: { sel: 'preset:legacy:press' }, events: { question: { sel: 'frag:missing' } } }) })).bodyText)
+    assert.equal(badUs.settings.taskEnd.sel, 'preset:00:press')
+    assert.equal(badUs.settings.events.question.sel, 'preset:00:press')
+    const rawUsOnDisk = JSON.parse(fs.readFileSync(path.join(dataDir, 'usage-settings.json'), 'utf8'))
+    assert.equal(rawUsOnDisk.taskEnd.sel, 'preset:00:press')
+    assert.equal(rawUsOnDisk.events.question.sel, 'preset:00:press')
+
+    // Bridge auth must fail-closed on missing/empty token (no `req.token &&` bypass)
+    const ovHostSrc = fs.readFileSync(path.join(ROOT, 'lib', 'xiaojiang-overlay-host.mjs'), 'utf8')
+    assert.ok(ovHostSrc.includes('timingSafeEqual'))
+    assert.equal(ovHostSrc.includes('if (req.token && req.token !== bridgeToken)'), false)
   } finally {
     server.close()
     fs.rmSync(tmp, { recursive: true, force: true })
