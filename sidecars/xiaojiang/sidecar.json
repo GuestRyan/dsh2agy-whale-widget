@@ -4,7 +4,7 @@
     "main.mjs"
   ],
   "env": {
-    "AGY_XIAOJIANG_VERSION": "1.0.0"
+    "AGY_XIAOJIANG_VERSION": "1.1.0"
   },
   "restart_policy": "always",
   "display_name": "小江挂件",

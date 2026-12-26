@@ -110,7 +110,6 @@ function xjAudioIdleArm() {
     xjAudioSuspendT = setTimeout(function () { xjAudioSuspendT = null; xjAudioSuspendNow() }, AntigravityW_AUDIO_IDLE_MS)
   } catch (err) {}
 }
-// 本文件经常被离线自检按片段切出来单独 eval（例如只切「音频垫片 + applySoundSet」那段），
 // 那些沙箱里不一定声明了 soundOn —— typeof 对未声明的标识符是安全的，裸引用会直接抛
 // ReferenceError 把整段沙箱打断。真机上 soundOn 一定存在，行为不受影响。
 function xjSoundOff() {
@@ -334,8 +333,8 @@ try {
   })
 } catch (err) {}
 
-var MIN_SCALE = 0.6
-var MAX_SCALE = 2.5
+var MIN_SCALE = 0.5
+var MAX_SCALE = 2.0
 var STEP = 0.1
 var CLICK_SQ = 9
 var REFRESH_MS = 30000
@@ -350,7 +349,6 @@ var GIF_URL = '/xiaojiang/rua.gif'
 var BUBBLE_URL = '/xiaojiang/bubble.json'
 
 //    初始化时 FRAME_CLASSIC_SMALL 还是 undefined ⇒ `FRAME_CLASSIC_SMALL[0]` 抛错 ⇒
-//    **整个 IIFE 挂掉、挂件直接消失**（用户实测"插件消失了"）。所以常统一放在文件前部；
 //    渲染器另有"永不致命"兜底：任何异常都退化成 FRAME_CLASSIC_MARKUP。
 var BUILTIN_FRAME_ID = 'frame_classic'
 var FRAME_W = 1026
@@ -543,7 +541,7 @@ function frameSvgClean(code) {
 }
 
 var css = [
-  '.xj-root{position:fixed;right:0;bottom:0;--xj-scale:1;--xj-base:clamp(122px,calc(min(250px,min(100vw,100vh) * 0.28) * var(--xj-scale)),625px);width:var(--xj-base);height:var(--xj-base);pointer-events:none;user-select:none;-webkit-user-select:none;z-index:9999;font-family:inherit;transition:left .16s ease,top .16s ease,transform .3s ease}',
+  '.xj-root{position:fixed;right:0;bottom:0;--xj-scale:1;--xj-base:clamp(96px,calc(min(250px,min(100vw,100vh) * 0.28) * var(--xj-scale)),625px);width:var(--xj-base);height:var(--xj-base);pointer-events:none;user-select:none;-webkit-user-select:none;z-index:9999;font-family:inherit;transition:left .16s ease,top .16s ease,transform .3s ease}',
   // 泡泡的内联 SVG 形状尤其明显;同时禁掉 iOS 长按系统菜单/放大镜。
   
   'html [class*="xj-"],html [class*="xj-"] *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}',
@@ -634,10 +632,13 @@ var css = [
   '.xj-text .xj-amount,.xj-text .xj-amount.xj-amount-agy{font-size:calc(var(--xj-u) * 74) !important;line-height:1.15 !important;font-weight:800 !important;max-width:100% !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important}',
   '.xj-text .xj-hint{font-size:calc(var(--xj-u) * 56) !important;line-height:1.15 !important;font-weight:600 !important;margin-top:0 !important;min-height:0 !important;max-width:100% !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important}',
   '@keyframes xjAgySlowBlink{0%,100%{opacity:1}50%{opacity:0.25}}',
-  '.xj-agy-pill{position:absolute;right:2px;bottom:0;z-index:3;display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:500;line-height:1.35;max-width:245px;overflow:hidden;white-space:nowrap;pointer-events:auto;cursor:pointer;background:rgba(15,23,42,0.82);color:#f8fafc;border:1px solid rgba(255,255,255,0.14);box-shadow:0 3px 10px rgba(0,0,0,0.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .15s ease,opacity .15s ease,background .15s ease;font-family:"Google Sans Flex","Noto Sans SC",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}',
+  '.xj-agy-pill{position:absolute;right:0;left:auto;bottom:0;z-index:3;width:59.45%;min-width:max-content;max-width:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:clamp(3px,calc(var(--xj-base) * 0.018),7px);padding:2px clamp(6px,calc(var(--xj-base) * 0.025),11px);border-radius:999px;font-size:clamp(8.5px,calc(var(--xj-base) * 0.036),13.5px);font-weight:400;line-height:1.35;white-space:nowrap;pointer-events:auto;cursor:pointer;background:rgba(15,23,42,0.86);color:#f8fafc;border:1px solid rgba(255,255,255,0.14);box-shadow:0 3px 10px rgba(0,0,0,0.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .15s ease,opacity .22s ease,filter .22s ease,background .15s ease;font-family:"Google Sans Flex","Noto Sans SC",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}',
+  '.xj-agy-ring{flex:0 0 auto;width:clamp(13px,calc(var(--xj-base) * 0.056),20px);height:clamp(13px,calc(var(--xj-base) * 0.056),20px);display:block}',
+  '.xj-agy-sep{color:rgba(255,255,255,0.34);font-weight:400;flex:0 0 auto}',
+  '.xj-agy-div{width:1px;height:0.95em;background:rgba(255,255,255,0.22);flex:0 0 auto;margin:0 1px}',
   '.xj-agy-pill:hover{background:rgba(30,41,59,0.94)}',
-  '@keyframes xjAgyRefreshFlash{0%{opacity:1;filter:blur(0px)}50%{opacity:0.28;filter:blur(3px)}100%{opacity:1;filter:blur(0px)}}',
-  '.xj-agy-pill.xj-agy-refreshing{animation:xjAgyRefreshFlash 0.56s linear 1;will-change:opacity,filter}',
+  '@keyframes xjAgyRefreshFlash{0%,100%{opacity:0.42;filter:blur(2.6px)}50%{opacity:0.26;filter:blur(3.6px)}}',
+  '.xj-agy-pill.xj-agy-refreshing{opacity:0.35;filter:blur(3px);animation:xjAgyRefreshFlash 1.1s ease-in-out infinite;will-change:opacity,filter}',
   '.xj-root.xj-left .xj-agy-pill{transform:scaleX(-1)}',
   '.xj-agy-pct-green{color:#34d399}',
   '.xj-agy-pct-blue{color:#60a5fa}',
@@ -646,7 +647,7 @@ var css = [
   '.xj-agy-pct-crit{color:#f87171;animation:xjAgySlowBlink 2.2s ease-in-out infinite}',
   '.xj-agy-pct-na{color:#94a3b8}',
   '.xj-agy-v5h{flex:0 0 auto;font-weight:800}',
-  '.xj-agy-vwk{flex:0 0 auto;font-weight:450}',
+  '.xj-agy-vwk{flex:0 0 auto;font-weight:400}',
   '.xj-agy-vtok{color:#ffffff;font-weight:450;min-width:0;overflow:hidden;text-overflow:ellipsis}',
   '.xj-cd-input{width:44px;padding:2px 4px;border-radius:6px;border:1px solid rgba(32,49,112,.38);background:#fff;color:#203170;font-size:12px;text-align:center}',
   'html[data-xj-theme="dark"] .xj-menu{background:rgba(19,19,23,.95);border-color:rgba(255,255,255,.14);box-shadow:0 10px 28px rgba(0,0,0,.48);color-scheme:dark;color:#e6edf3}',
@@ -682,7 +683,7 @@ var css = [
   '.xj-hairpin{position:absolute;width:44%;min-width:48px;aspect-ratio:96/44;pointer-events:none;transform-origin:center;opacity:0;transition:opacity .18s cubic-bezier(.23,1,.32,1),transform .22s cubic-bezier(.23,1,.32,1);filter:drop-shadow(0 2px 3px rgba(15,23,42,.42))}',
   '.xj-hairpin.is-visible{opacity:1}',
   '.xj-hairpin svg{display:block;width:100%;height:100%;overflow:visible}',
-  '.xj-root.xj-left .xj-hairpin-text{transform-box:fill-box;transform-origin:center;transform:scaleX(-1)}',
+  '.xj-root.xj-left .xj-hairpin-text,.xj-root.xj-left .xj-hairpin-signal{transform-box:fill-box;transform-origin:center;transform:scaleX(-1)}',
   '.xj-root.xj-role-cat .xj-img{height:79.27% !important}',
   '.xj-root.xj-role-cat .xj-hairpin-layer{height:79.27% !important}',
   '.xj-root.xj-role-cat .xj-menu-btn{top:calc(var(--xj-base) * 0.2073 + 4px) !important}',
@@ -697,7 +698,9 @@ var css = [
   '.xj-menu.xj-menu-open{opacity:1;transform:scale(1) translateY(0);pointer-events:auto}',
   '.xj-menu-row{display:flex;align-items:center;gap:8px;margin:5px 0;color:#203170;font-size:12px;white-space:nowrap}',
   '.xj-range{flex:1;min-width:0;accent-color:#203170}',
-  '.xj-number{width:44px;border:1px solid rgba(32,49,112,.4);border-radius:6px;padding:2px 4px;font-size:12px;color:#203170;background:#fff;box-sizing:border-box}',
+  'html[data-xj-theme="dark"] .xj-usage-more{color:#93c5fd;border-color:rgba(147,197,253,.45)}',
+  'html[data-xj-theme="dark"] .xj-usage-more:hover{background:rgba(147,197,253,.12)}',
+  '.xj-number{width:58px;border:1px solid rgba(32,49,112,.4);border-radius:6px;padding:2px 4px;font-size:12px;color:#203170;background:#fff;box-sizing:border-box;text-align:center}',
   '.xj-number:disabled{opacity:.4;background:rgba(32,49,112,.06);cursor:not-allowed}',
   '.xj-sound:disabled{opacity:.45;cursor:not-allowed}',
   '.xj-sound{flex:1;border:1px solid rgba(32,49,112,.4);border-radius:6px;background:rgba(32,49,112,.08);color:#203170;font-size:12px;padding:3px 0;cursor:pointer}',
@@ -1344,7 +1347,6 @@ document.head.appendChild(styleEl)
 
 var xjBodyNodes = []
 
-//   在 composition 期间做这件事会让浏览器/输入法重置组字（用户实测：打字自动上屏、光标跳到最前端）。
 //   排队到 compositionend 之后再补挂（正常输入时行为完全不变：非组字状态下一律立即挂）。
 function xjFlushDeferredBody() {
   try {
@@ -1439,30 +1441,28 @@ var scaleInput = document.createElement('input')
 scaleInput.type = 'range'
 scaleInput.min = String(MIN_SCALE)
 scaleInput.max = String(MAX_SCALE)
-scaleInput.step = '0.1'
+scaleInput.step = '0.05'
 scaleInput.className = 'xj-range'
-scaleInput.value = '1.5'
+scaleInput.value = '1'
 var scaleNumber = document.createElement('input')
 scaleNumber.type = 'number'
-scaleNumber.min = '1'
-scaleNumber.max = '20'
-scaleNumber.step = '1'
+scaleNumber.min = '50'
+scaleNumber.max = '200'
+scaleNumber.step = '5'
 scaleNumber.className = 'xj-number'
-scaleNumber.value = '10'
+scaleNumber.value = '100'
 scaleInput.addEventListener('pointerdown', function () { root.style.transition = 'none' })
 scaleInput.addEventListener('input', function () { setScale(scaleInput.value) })
 scaleInput.addEventListener('change', function () { root.style.transition = ''; try { refreshFlip() } catch (err) {} })
 scaleNumber.addEventListener('focus', function () { root.style.transition = 'none' })
 scaleNumber.addEventListener('blur', function () { root.style.transition = '' })
 scaleNumber.addEventListener('input', function () {
-  var v = Math.round(Number(scaleNumber.value))
-  var s = MIN_SCALE + Math.max(0, Math.min(20, v) - 1) * (MAX_SCALE - MIN_SCALE) / 19
-  setScale(s)
+  var v = Math.max(50, Math.min(200, Math.round(Number(scaleNumber.value) || 100)))
+  setScale(v / 100)
 })
 scaleNumber.addEventListener('change', function () {
-  var v = Math.round(Number(scaleNumber.value))
-  var s = MIN_SCALE + Math.max(0, Math.min(20, v) - 1) * (MAX_SCALE - MIN_SCALE) / 19
-  setScale(s)
+  var v = Math.max(50, Math.min(200, Math.round(Number(scaleNumber.value) || 100)))
+  setScale(v / 100)
   root.style.transition = ''
   try { refreshFlip() } catch (err) {}
 })
@@ -1714,8 +1714,10 @@ function fillSoundSelect(selectEl, currentSel) {
   var frags = Array.isArray(audioFragments) ? audioFragments : []
   var pre = [
     ['preset:00:press', '00 默认·按下'], ['preset:00:release', '00 默认·松开'],
-    ['frag:01', '01 轻戳'], ['frag:02', '02 派单'], ['frag:03', '03 完成'],
-    ['frag:04', '04 预警'], ['frag:05', '05 提示'], ['frag:06', '06 干饭'],
+    ['frag:01_press', '01 卡林巴·按下'], ['frag:01_release', '01 卡林巴·松开'],
+    ['frag:02_press', '02 卵石·按下'], ['frag:02_release', '02 卵石·松开'],
+    ['frag:03_press', '03 轻扣·按下'], ['frag:03_release', '03 轻扣·松开'],
+    ['frag:04_press', '04 马林巴·按下'], ['frag:04_release', '04 马林巴·松开'],
   ]
   var fragCand = []
   // 同名片段：内置预设与用户自导入条目同名时（如内置 A 与用户导入的 A），
@@ -1917,7 +1919,6 @@ function soundVolumeOf(kind, override) {
     return soundVolClamped(0.9)
   } catch (err) { return soundVolClamped(0.9) }
 }
-//   旧实现靠"临时把全局 soundVol / usageSet.taskEnd 改掉、finally 再改回来"来传值；那正是
 function playBindingSound(bind, ev, opts) {
   try {
     if (!bind || !bind.on || soundOn === false) return
@@ -2070,6 +2071,7 @@ var row1 = menuRow()
 row1.appendChild(menuLabel('大小'))
 row1.appendChild(scaleInput)
 row1.appendChild(scaleNumber)
+row1.appendChild(menuLabel('%'))
 var volInput = document.createElement('input')
 volInput.type = 'range'
 volInput.min = '0'
@@ -2091,9 +2093,9 @@ soundToggle.title = '音效总开关：关掉后不出声（含音效组试听�
 soundToggle.addEventListener('change', function () { setSoundOn(soundToggle.checked) })
 // 原「音效」行里的音效组/导入、原「音量」行的滑块，以及每轮消耗/提问/授权的音效，全部收进面板。
 // ⚠️ soundToggle 这个元素**仍然创建**（setSoundOn() 与配置回填都会 `soundToggle.checked = ...`），
-//    只是不再挂到本行上。删掉它的创建会让那两处抛 ReferenceError（本项目栽过整个挂件不出现）。
 var row2 = menuRow()
-row2.appendChild(menuLabel('音效与提示'))
+row2.appendChild(menuLabel('音效开关'))
+row2.appendChild(soundToggle)
 var soundPanelBtn = document.createElement('button')
 soundPanelBtn.type = 'button'
 soundPanelBtn.className = 'xj-roleimport'
@@ -2101,11 +2103,10 @@ soundPanelBtn.style.flex = '1'
 soundPanelBtn.textContent = '音效/提示泡泡设置'
 soundPanelBtn.title = '提示与音效设置：按压音量/音效组、每轮消耗提示、提问提示、授权提示'
 soundPanelBtn.addEventListener('click', function (e) { e.stopPropagation(); openSoundSettingsPanel() })
-row2.appendChild(soundPanelBtn)
 var row6 = menuRow()
-row6.appendChild(menuLabel('气泡全局开关'))
+row6.appendChild(menuLabel('气泡开关'))
 row6.appendChild(bubbleToggle)
-// —— 自定义泡泡：主编辑窗口(点击队列/模块) ——
+// —— 自定义泡泡：主编辑窗口(点击队列/模块)，已收进面板高级编辑 ——
 var bubbleCustomBtn = document.createElement('button')
 bubbleCustomBtn.type = 'button'
 bubbleCustomBtn.className = 'xj-roleimport'
@@ -2113,7 +2114,6 @@ bubbleCustomBtn.style.flex = '1'
 bubbleCustomBtn.textContent = '按压泡泡设置'
 bubbleCustomBtn.title = '打开“按压泡泡设置”（按压时的泡泡内容与队列）'
 bubbleCustomBtn.addEventListener('click', function (e) { e.stopPropagation(); openBubbleEditor() })
-row6.appendChild(bubbleCustomBtn)
 var menuSep1 = document.createElement('div')
 menuSep1.className = 'xj-menu-sep'
 var row7 = menuRow()
@@ -2152,7 +2152,6 @@ roleImportBtn.title = '导入自定义角色图片'
 var rowRole = menuRow()
 rowRole.appendChild(menuLabel('角色'))
 rowRole.appendChild(roleBtn)
-rowRole.appendChild(roleImportBtn)
 var roleFileInput = document.createElement('input')
 roleFileInput.type = 'file'
 roleFileInput.accept = 'image/*'
@@ -2166,7 +2165,6 @@ menuBox.appendChild(row2)
 menuBox.appendChild(row6)
 // ⚠️ row7 及其内部控件（turnCostToggle / turnCostCustomBtn）的创建**必须原样保留**：
 //    turnCostToggle 仍被 OPEN 时的状态同步与 setTurnCostOn() 引用，**取消挂载 ≠ 删除创建**。
-//    （本文件曾在「删了一行、别处还引用 rowN」上踩过：init 抛 TypeError 被外层 try 静默吞掉，
 //      表现就是挂件整个不出现。）
 
 var taskEndRowHost = document.createElement('div')
@@ -2187,9 +2185,8 @@ try {
     taskEndWrapEl.style.maxWidth = '120px'
   }
 } catch (err) {}
-menuBox.appendChild(menuSep1)
-menuBox.appendChild(row9)
-// —— 吸附与翻转：自定义按钮（打开吸附/翻转设置弹窗），放在“避让滚动条”下一行 ——
+// 其余高级设置（避让滚动条、吸附与翻转、联动皮肤、模型发夹、点击刷新冷却、资源管理）统一收进原生面板
+// 保留 DOM 节点创建以免状态回填/外部调用报空引用，但不再挂载到右键菜单
 var rowSnap = menuRow()
 var snapRowLabel = document.createElement('span')
 snapRowLabel.textContent = '吸附与翻转'
@@ -2201,8 +2198,7 @@ snapCustomBtn.title = '自定义各边吸附区宽度与翻转线位置'
 snapCustomBtn.addEventListener('click', function (e) { e.stopPropagation(); openSnapModal() })
 rowSnap.appendChild(snapRowLabel)
 rowSnap.appendChild(snapCustomBtn)
-menuBox.appendChild(rowSnap)
-// —— 隐藏菜单按钮:开启后右键/长按小江可唤出菜单(位置与按钮唤出一致) ——
+// —— 隐藏菜单:开启后右键/长按小江可唤出菜单(位置与按钮唤出一致) ——
 var menuHideToggle = document.createElement('input')
 menuHideToggle.type = 'checkbox'
 menuHideToggle.className = 'xj-check'
@@ -2210,7 +2206,7 @@ menuHideToggle.checked = false
 menuHideToggle.title = '启用后隐藏挂件上的菜单按钮;电脑端右键、手机端长按小江可唤出菜单(位置不变)'
 menuHideToggle.addEventListener('change', function () { setMenuBtnHide(menuHideToggle.checked) })
 var rowHide = menuRow()
-rowHide.appendChild(menuLabel('隐藏菜单按钮'))
+rowHide.appendChild(menuLabel('隐藏菜单'))
 rowHide.appendChild(menuHideToggle)
 menuBox.appendChild(rowHide)
 var rowUnit = menuRow()
@@ -2288,7 +2284,6 @@ linkedSkinToggleBtn.addEventListener('click', function (e) {
 })
 rowLinkedSkin.appendChild(menuLabel('临时切换联动皮肤'))
 rowLinkedSkin.appendChild(linkedSkinToggleBtn)
-menuBox.appendChild(rowLinkedSkin)
 var rowHairpin = menuRow()
 var hairpinToggleBtn = document.createElement('button')
 hairpinToggleBtn.type = 'button'
@@ -2324,7 +2319,6 @@ hairpinToggleBtn.addEventListener('click', function (e) {
 })
 rowHairpin.appendChild(menuLabel('Gemini 模型发夹'))
 rowHairpin.appendChild(hairpinToggleBtn)
-menuBox.appendChild(rowHairpin)
 var xjLastClickQuotaRefreshAt = 0
 var xjClickRefreshInFlight = false
 function xjNormalizeClickCooldown(val) {
@@ -2367,8 +2361,17 @@ function xjTriggerClickQuotaRefresh() {
     var url = BALANCE_URL + (BALANCE_URL.indexOf('?') >= 0 ? '&' : '?') + 'refresh=1&trigger=click&forceRefresh=1'
     fetch(url, { cache: 'no-store' })
       .then(function (r) { return r && r.json ? r.json() : null })
-      .then(function (d) { if (d && d.ok) xjApplyBalanceSilent(d) })
-      .catch(function () {})
+      .then(function (d) {
+        if (d && d.ok) {
+          xjApplyBalanceSilent(d)
+          try { if (typeof xjEndAgyPillRefresh === 'function') xjEndAgyPillRefresh() } catch (err) {}
+        } else {
+          try { if (typeof xjEndAgyPillRefresh === 'function') xjEndAgyPillRefresh() } catch (err) {}
+        }
+      })
+      .catch(function () {
+        try { if (typeof xjEndAgyPillRefresh === 'function') xjEndAgyPillRefresh() } catch (err) {}
+      })
       .finally(function () { xjClickRefreshInFlight = false })
     return true
   } catch (err) {
@@ -2452,10 +2455,7 @@ cooldownWrap.appendChild(cooldownUnitEl)
 cooldownWrap.appendChild(cooldownPlusBtn)
 rowCooldown.appendChild(menuLabel('点击刷新冷却'))
 rowCooldown.appendChild(cooldownWrap)
-menuBox.appendChild(rowCooldown)
 
-// 主菜单不再有这一项（它对没配 Local 模型的用户没有意义）。宿主侧同样按"有没有 Local 模型"兜底：
-// 没配 → 默认关闭、完全不扫 ~/.local/sessions。这里只保留一个"当前挂载的那个复选框"的引用，
 // 供 setLocalStatsOn() 与配置读回时同步勾选状态（菜单是每次重建的，所以元素现建现用）。
 var localSessStatsToggle = null
 function localSessStatsCheckbox() {
@@ -2480,7 +2480,30 @@ resOpenBtn.title = '集中管理当前导入插件的图片与音频资源'
 resOpenBtn.addEventListener('click', function (e) { e.stopPropagation(); openResManager() })
 rowRes.appendChild(menuLabel('资源管理'))
 rowRes.appendChild(resOpenBtn)
-menuBox.appendChild(rowRes)
+// —— 面板设置入口：点击直接打开 Antigravity 侧边栏「小江挂件」原生面板 ——
+menuBox.appendChild(menuSep1)
+var rowPanelEntry = menuRow()
+var panelEntryBtn = document.createElement('button')
+panelEntryBtn.type = 'button'
+panelEntryBtn.className = 'xj-roleimport'
+panelEntryBtn.style.flex = '1'
+panelEntryBtn.textContent = '更多设置（打开面板）'
+panelEntryBtn.title = '打开小江挂件原生设置面板（完整设置与动画展示）'
+panelEntryBtn.addEventListener('click', function (e) {
+  e.stopPropagation()
+  try { closeMenu() } catch (err) {}
+  try {
+    var trigger = document.querySelector('[data-dsnp-panel="xiaojiang"], [data-dsh-native-panel-button="xiaojiang"]')
+    if (trigger && typeof trigger.click === 'function') {
+      trigger.click()
+      return
+    }
+  } catch (err) {}
+  try { window.dispatchEvent(new CustomEvent('dsnp:open-panel', { detail: { id: 'xiaojiang' } })) } catch (err) {}
+  try { xjToast('请在左侧原生面板栏点击「小江挂件」打开完整设置', 'ok', 2800) } catch (err) {}
+})
+rowPanelEntry.appendChild(panelEntryBtn)
+menuBox.appendChild(rowPanelEntry)
 // —— 用量记录:底部固定动作行由「用量记录 / ‹ 返回」共用(见下方 nav 行) ——
 
 // ===== 用量记录(主菜单内的子界面,不跳新页面)+ “更多消费记录”窗口 =====
@@ -2500,8 +2523,6 @@ function loadUsageSettings(cb) {
       .catch(function () { if (cb) cb() })
   } catch (err) { if (cb) cb() }
 }
-//   旧实现只 `fetch(...).then(r=>r.json()).then(d=>{...}).catch(function(){})`：**不查 HTTP 状态码、
-//   失败完全静默** ⇒ 用户点了「保存」、面板正常关闭，其实一个字节都没写进磁盘（第三方分析报告点出的
 function usageSettingsPut(patch, retried) {
   return fetch(USAGE_SET_URL, {
     method: 'PUT',
@@ -2742,10 +2763,7 @@ var aboutShowTimer = null
 var aboutHideTimer = null
 var aboutData = null
 var aboutLastUpdate = null
-var aboutSelfResult = null
-var aboutSelfDetail = ''
 var aboutCheckAt = 0
-var aboutUpdateSource = ''
 var aboutRows = {}
 function aboutUpdateRow(label, text, cls) {
   try {
@@ -2755,14 +2773,6 @@ function aboutUpdateRow(label, text, cls) {
     rec.val.className = 'xj-about-v' + (cls ? ' ' + cls : '')
     return true
   } catch (err) { return false }
-}
-function aboutRefreshUptimeRow() {
-  if (aboutRows['挂件已运行'] && aboutRows['挂件已运行'].val) aboutUpdateRow('挂件已运行', '刷新中…')
-  return fetch('/xiaojiang/about.json', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (d) {
-    if (!d || !d.ok) { aboutUpdateRow('挂件已运行', '刷新失败'); return }
-    aboutData = d
-    aboutUpdateRow('挂件已运行', aboutFmtUptime(d.runtime && d.runtime.uptimeSec))
-  }).catch(function () { aboutUpdateRow('挂件已运行', '刷新失败') })
 }
 function aboutEnsurePanel() {
   if (aboutPanel) return aboutPanel
@@ -2777,35 +2787,6 @@ function aboutEl(tag, cls, text) {
   if (text !== undefined && text !== null) el.textContent = String(text)
   return el
 }
-function aboutFmtTime(ms) {
-  try {
-    if (!ms) return '—'
-    var d = new Date(Number(ms))
-    var p = function (n) { return String(n).padStart(2, '0') }
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
-  } catch (err) { return '—' }
-}
-function aboutFmtBytes(n) {
-  try {
-    var v = Number(n)
-    if (!isFinite(v) || v < 0) return '—'
-    if (v < 1024) return v + ' B'
-    if (v < 1048576) return (v / 1024).toFixed(1) + ' KB'
-    return (v / 1048576).toFixed(1) + ' MB'
-  } catch (err) { return '—' }
-}
-function aboutFmtUptime(sec) {
-  try {
-    var s = Math.max(0, Math.round(Number(sec) || 0))
-    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
-    if (h > 0) return h + ' 小时 ' + m + ' 分'
-    if (m > 0) return m + ' 分 ' + (s % 60) + ' 秒'
-    return s + ' 秒'
-  } catch (err) { return '—' }
-}
-
-//   现在以**宿主按请求头 UA 给出的判定**为准（官方桌面客户端是 Electron，UA 里必有 `Electron/`），
-//   前端只在拿不到宿主判定时用 UA 兜底。
 function aboutClientKind(short) {
   var kind = ''
   try { kind = (aboutData && aboutData.client && aboutData.client.kind) || '' } catch (err) {}
@@ -2815,90 +2796,6 @@ function aboutClientKind(short) {
   if (kind === 'desktop') return short ? '桌面客户端' : '官方桌面客户端'
   if (kind === 'web') return short ? '网页端' : '网页端（浏览器）'
   return '未知'
-}
-// 简化显示用：路径只留最后一段（完整路径放在"点击复制"的完整文本里）
-function aboutShortPath(p) {
-  try {
-    var parts = String(p || '').split(/[\\/]/)
-    return parts[parts.length - 1] || String(p || '')
-  } catch (err) { return String(p || '') }
-}
-// 简化显示用：今天的只显示 HH:mm，其他显示 MM-DD HH:mm（完整时间在复制文本里）
-function aboutShortTime(ms) {
-  try {
-    if (!ms) return ''
-    var d = new Date(Number(ms)), now = new Date()
-    var p = function (n) { return String(n).padStart(2, '0') }
-    var same = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
-    return same ? (p(d.getHours()) + ':' + p(d.getMinutes()))
-      : (p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()))
-  } catch (err) { return '' }
-}
-// 一行"键 · 简化值"，点整行复制完整文本（用户要求：简化显示 + 点击复制）
-//   只看它会把宿主/前端文件误显示成"未找到"（用户实测报的 bug）。这里以"有 path 或 bytes"为准。
-function aboutHasFile(file) {
-  try { return !!(file && (file.found === true || file.path || file.bytes != null)) } catch (err) { return false }
-}
-function aboutShortOf(file) {
-  try {
-    if (!aboutHasFile(file)) return '未找到'
-    var bits = []
-    if (file.path) bits.push(aboutShortPath(file.path))
-    if (file.bytes != null) bits.push(aboutFmtBytes(file.bytes))
-    var t = aboutShortTime(file.mtime)
-    if (t) bits.push(t)
-    return bits.length ? bits.join(' · ') : '已找到'
-  } catch (err) { return '—' }
-}
-function aboutFileFull(label, file) {
-  try {
-    if (!aboutHasFile(file)) return label + ': 未找到（试过 ' + ((file && file.candidates) || 0) + ' 个位置）'
-    return label + ': ' + (file.path || '(无路径)') + ' · ' + aboutFmtBytes(file.bytes) + ' · ' + aboutFmtTime(file.mtime)
-  } catch (err) { return label }
-}
-
-function aboutBootVersion() {
-  try {
-    var b = window.__Antigravity_BOOT__
-    if (!b) return ''
-    var cands = [b.version, b.hostVersion, b.appVersion, b.build && b.build.version, b.package && b.package.version, b.pkg && b.pkg.version]
-    for (var i = 0; i < cands.length; i++) {
-      var v = String(cands[i] == null ? '' : cands[i]).trim()
-      if (v) return v
-    }
-  } catch (err) {}
-  return ''
-}
-function aboutHostVersion(r) {
-  var boot = aboutBootVersion()
-  if (boot) return boot
-  try { return (r && r.host && r.host !== 'unknown') ? String(r.host) : '' } catch (err) { return '' }
-}
-// ⚠️ 隐私白名单：复制出去的文本只由这个函数组装，字段逐个挑，**绝不 stringify 整个 payload**
-function aboutDiagText(d) {
-  var L = []
-  try {
-    var p = d && d.plugin || {}, b = d && d.build || {}, r = d && d.runtime || {}
-    L.push('小江挂件诊断信息')
-    L.push('版本: ' + (p.label || p.version || '?') + '（' + (p.channel === 'dev' ? '开发版' : '正式版') + '）')
-    L.push('客户端: ' + aboutClientKind())
-    L.push('宿主文件: ' + (b.host && b.host.path || '?') + ' · ' + aboutFmtBytes(b.host && b.host.bytes) + ' · ' + aboutFmtTime(b.host && b.host.mtime))
-    L.push('前端文件: ' + aboutFmtBytes(b.widget && b.widget.bytes) + ' · ' + aboutFmtTime(b.widget && b.widget.mtime))
-    L.push('宿主含开发机路径: ' + (b.hostHasDevPaths === true ? '是' : b.hostHasDevPaths === false ? '否' : '未知'))
-    L.push('环境: ' + (r.platform || '?') + '/' + (r.arch || '?') + ' node ' + (r.node || '?') + ' · host ' + (r.host || '?') + ' · 已运行 ' + aboutFmtUptime(r.uptimeSec))
-    L.push('数据目录: ' + (r.dataHome || '?'))
-    ;(d && d.data || []).forEach(function (f) {
-      L.push('数据·' + f.label + ': ' + (f.found ? (f.path + ' · ' + aboutFmtBytes(f.bytes) + ' · ' + aboutFmtTime(f.mtime)) : '未找到'))
-    })
-    if (d && d.ledger) L.push('记账: ' + (d.ledger.error ? ('读取失败 ' + d.ledger.error) : ('已记 ' + d.ledger.days + ' 天 · 最近观测 ' + aboutFmtTime(d.ledger.lastObservedAt) + (d.ledger.todayPartial ? ' · 今日为部分数据' : '') + (d.ledger.needsReview ? ' · 有待核对调整' : ''))))
-    if (d && d.balance) L.push('余额取数: ' + (d.balance.ok ? '成功' : '失败') + ' · ' + (d.balance.ms != null ? d.balance.ms + ' ms' : '') + ' · ' + aboutFmtTime(d.balance.at) + (d.balance.error ? (' · ' + d.balance.error) : ''))
-    else L.push('余额取数: 本次会话尚未取过')
-    if (d && d.localSess) L.push('Local 统计: ' + (d.localSess.enabled ? ('已启用 · 最近扫描 ' + aboutFmtTime(d.localSess.snapAt) + (d.localSess.files != null ? (' · ' + d.localSess.files + ' 个会话文件') : '')) : ('未启用（' + (d.localSess.reason || '未配置') + '）')))
-    if (aboutSelfResult) L.push('自检: ' + aboutSelfResult + (aboutSelfDetail ? ('（' + aboutSelfDetail + '）') : ''))
-    if (aboutLastUpdate) L.push('检查更新: ' + aboutLastUpdate + (aboutUpdateSource ? ('（源 ' + aboutUpdateSource + '）') : ''))
-    L.push('（此文本不含密钥、账号 id、账本明细与会话内容）')
-  } catch (err) {}
-  return L.join('\n')
 }
 function aboutCopyText(text) {
   try {
@@ -2915,8 +2812,6 @@ function aboutCopyFallback(text) {
     ta.value = text
     ta.style.position = 'fixed'
     ta.style.opacity = '0'
-    
-    //    探针 `_v743`/`_z-audit` 判为违规（SPA 换 body 后这类节点会变孤儿，或反过来被守护复活）
     xjBodyAppend(ta)
     ta.select()
     document.execCommand('copy')
@@ -2924,8 +2819,6 @@ function aboutCopyFallback(text) {
     aboutFlash('已复制到剪贴板')
   } catch (err) { aboutFlash('复制失败，请手动选择文本') }
 }
-//   挂在 usageArea 里（它本来就是 position:relative + overflow:hidden），所以始终贴在菜单可视区底部，
-//   不会被内容滚动带走、也不会跑到页面别处。
 var aboutFlashEl = null
 var aboutFlashTimer = null
 function aboutEnsureFlash() {
@@ -2969,12 +2862,10 @@ function aboutRender() {
   var d = aboutData || {}
   el.innerHTML = ''
   aboutRows = {}
-  var p = d.plugin || {}, b = d.build || {}, r = d.runtime || {}
+  var p = d.plugin || {}, r = d.runtime || {}
   var isDev = p.channel === 'dev'
-  var hostVer = aboutHostVersion(r)
   var h = aboutEl('div', 'xj-about-h')
   h.appendChild(aboutEl('span', 'xj-about-name', '小江挂件'))
-  //   用内联 SVG 画，比字体符号稳（不受字体影响），颜色跟面板走。
   var refreshBtn = aboutEl('button', 'xj-about-refresh')
   refreshBtn.type = 'button'
   refreshBtn.title = '刷新数据（重新向宿主读取）'
@@ -2984,138 +2875,25 @@ function aboutRender() {
   } catch (err) { refreshBtn.textContent = '↻' }
   refreshBtn.addEventListener('click', function (e) { e.stopPropagation(); aboutLoad(true) })
   h.appendChild(refreshBtn)
-  h.appendChild(aboutEl('span', 'xj-about-badge xj-about-badge-ver', (p.label || p.version || '?')))
+  h.appendChild(aboutEl('span', 'xj-about-badge xj-about-badge-ver', (p.label || p.version || d.versionLabel || d.version || 'V1.1.0')))
   h.appendChild(aboutEl('span', 'xj-about-badge' + (isDev ? ' xj-about-badge-dev' : ''), isDev ? '开发版' : '正式版'))
   h.appendChild(aboutEl('span', 'xj-about-badge', aboutClientKind(true) + (r.profile ? ' · ' + r.profile : '')))
   el.appendChild(h)
   el.appendChild(aboutEl('div', 'xj-about-hr'))
 
-  // 分节：先攒行，收尾时再补"节标题 + 右对齐的复制按钮"（复制 = 这一节的全部行）
-  var pending = null
-  function secEnd() {
-    if (!pending) return
-    //   而本函数结尾会 `pending = null`，点击时读 `pending.title` 直接抛错 ⇒ 按钮看起来"失效"（用户实测就是这么发现的）。
-    var secTitle = pending.title
-    var secLines = pending.lines.slice()
-    var secActions = pending.actions || []
-    var secBody = pending.body
-    
-    var wrap = aboutEl('div', 'xj-about-secwrap')
-    var head = aboutEl('div', 'xj-about-sec')
-    head.appendChild(aboutEl('span', 'xj-about-sect', secTitle))
-    var acts = aboutEl('span', 'xj-about-secacts')
-    secActions.forEach(function (spec) {
-      var b = aboutEl('button', 'xj-about-iconbtn', spec[0])
-      b.type = 'button'
-      if (spec[2]) b.title = spec[2]
-      b.addEventListener('click', function (e) { e.stopPropagation(); spec[1]() })
-      acts.appendChild(b)
-    })
-    //   它自己**不挂监听** —— 点击由整行（head）统一处理，避免点符号时复制两次。
-    var cp = aboutEl('span', 'xj-about-iconbtn xj-about-iconbtn-mark', '⧉')
-    acts.appendChild(cp)
-    head.appendChild(acts)
-    // 点标题行**任意位置** ⇒ 复制整节（用户要求）
-    head.title = '点击复制「' + secTitle + '」整节'
-    head.addEventListener('click', function (e) {
-      try { e.stopPropagation() } catch (err) {}
-      aboutCopyText(secTitle + '\n' + secLines.join('\n'))
-      aboutFlash('已复制：' + secTitle)
-    })
-    wrap.appendChild(head)
-    wrap.appendChild(secBody)
-    el.appendChild(wrap)
-    pending = null
-  }
-  function secStart(title, actions) {
-    secEnd()
-    pending = { title: title, actions: actions || [], lines: [], body: aboutEl('div', 'xj-about-body') }
-  }
-  // 行：简化显示；点整行复制**完整**文本（无图标，避免每行都挂个按钮）
-  function row(label, shortText, fullText, cls) {
-    var line = aboutEl('div', 'xj-about-row' + (fullText ? ' xj-about-copyable' : ''))
-    line.appendChild(aboutEl('span', 'xj-about-k', label))
-    line.appendChild(aboutEl('span', 'xj-about-v' + (cls ? ' ' + cls : ''), shortText))
-    if (fullText) {
-      line.title = '点击复制：' + fullText
-      line.addEventListener('click', function (e) {
-        try { e.stopPropagation() } catch (err) {}
-        aboutCopyText(fullText)
-        aboutFlash('已复制：' + label)
-      })
-      if (pending) pending.lines.push(fullText)
-    }
-    if (pending) pending.body.appendChild(line)
-  }
-  //   每行登记进 aboutRows，供"只刷新这一行"用（见 aboutUpdateRow）。
-  function actRow(label, shortText, hint, cls, onClick) {
-    var line = aboutEl('div', 'xj-about-row xj-about-actrow')
-    line.appendChild(aboutEl('span', 'xj-about-k', label))
-    var valEl = aboutEl('span', 'xj-about-v' + (cls ? ' ' + cls : ''), shortText)
-    line.appendChild(valEl)
-    line.title = hint
-    line.addEventListener('click', function (e) {
-      try { e.stopPropagation() } catch (err) {}
-      onClick()
-    })
-    aboutRows[label] = { line: line, val: valEl }
-    if (pending) pending.body.appendChild(line)
-  }
-  secStart('版本与安装')
-  row('宿主文件', aboutShortOf(b.host), aboutFileFull('宿主文件', b.host))
-  row('前端文件', aboutShortOf(b.widget), aboutFileFull('前端文件', b.widget))
-  var lits = (p.hostVersionLiterals || [])
-  var consistent = lits.length > 0 && lits.every(function (x) { return x === p.version })
-  row('版本自洽', consistent ? '一致' : '不一致', '版本自洽: ' + (consistent ? '一致' : '不一致') + '（源码字面量 ' + (lits.join(' / ') || '?') + ' vs 上报 ' + (p.version || '?') + '）',
-    consistent ? 'xj-about-ok' : 'xj-about-bad')
-  row('宿主含开发机路径', b.hostHasDevPaths === true ? '是（开发版）' : b.hostHasDevPaths === false ? '否' : '未知',
-    '宿主含开发机路径: ' + (b.hostHasDevPaths === true ? '是' : b.hostHasDevPaths === false ? '否' : '未知') + '（true = 这份宿主是开发版，未走 strip）',
-    b.hostHasDevPaths === true ? 'xj-about-bad' : 'xj-about-ok')
-  secStart('运行环境')
-  row('客户端', aboutClientKind(true), '客户端: ' + aboutClientKind() + '（判定来源: ' + ((d.client && d.client.via) || '前端 UA 兜底') + '）' + (r.profile ? ' · profile ' + r.profile : ''))
-  row('平台 / Node', (r.platform || '?') + ' ' + (r.arch || '?') + ' · ' + (r.node || '?'), '平台: ' + (r.platform || '?') + ' ' + (r.arch || '?') + ' · Node ' + (r.node || '?'))
-  row('宿主版本', hostVer || '未知', 'Host: ' + (hostVer || 'unknown') + (r.profile ? ' · profile ' + r.profile : '') + ' · 数据目录 ' + (r.dataHome || '?') +
-    ' · 来源: ' + (aboutBootVersion() ? '页面 __Antigravity_BOOT__' : '宿主读取'))
-  actRow('挂件已运行', aboutFmtUptime(r.uptimeSec),
-    '点击刷新这一行：重新向宿主读取运行时长（不重画整个面板）',
-    '', function () { aboutRefreshUptimeRow() })
-  secStart('数据落点')
-  ;(d.data || []).forEach(function (f) {
-    row(f.label, aboutShortOf(f), aboutFileFull(f.label, f), f.found ? '' : 'xj-about-bad')
+  var actBox = aboutEl('div', 'xj-about-body')
+  var updLine = aboutEl('div', 'xj-about-row xj-about-actrow')
+  updLine.appendChild(aboutEl('span', 'xj-about-k', '检查更新'))
+  var updVal = aboutEl('span', 'xj-about-v', aboutLastUpdate || '检查中…')
+  updLine.appendChild(updVal)
+  updLine.title = '点击重新检查最新版本'
+  updLine.addEventListener('click', function (e) {
+    try { e.stopPropagation() } catch (err) {}
+    aboutCheckUpdate()
   })
-  secStart('状态')
-  if (d.ledger && d.ledger.error) row('记账', '读取失败', '记账: 读取失败 ' + d.ledger.error, 'xj-about-bad')
-  else if (d.ledger) {
-    var lg = []
-    lg.push(d.ledger.days + ' 天')
-    if (d.ledger.lastObservedAt) lg.push('观测 ' + aboutShortTime(d.ledger.lastObservedAt))
-    if (d.ledger.todayPartial) lg.push('今日部分数据')
-    if (d.ledger.needsReview) lg.push('有待核对')
-    row('记账', lg.join(' · '), '记账: 已记录 ' + d.ledger.days + ' 天 · 最近观测 ' + aboutFmtTime(d.ledger.lastObservedAt) +
-      (d.ledger.todayPartial ? ' · 今日为部分数据' : ' · 今日完整') + (d.ledger.needsReview ? ' · 有待核对调整' : ' · 无待核对'),
-      d.ledger.todayPartial || d.ledger.needsReview ? 'xj-about-bad' : '')
-  } else row('记账', '不可用', '记账: 不可用')
-  if (d.balance) {
-    row('余额取数', (d.balance.ok ? '成功' : '失败') + (d.balance.ms != null ? ' · ' + d.balance.ms + ' ms' : '') + (d.balance.at ? ' · ' + aboutShortTime(d.balance.at) : ''),
-      '余额取数: ' + (d.balance.ok ? '成功' : '失败') + ' · ' + (d.balance.ms != null ? d.balance.ms + ' ms' : '耗时未知') + ' · ' + aboutFmtTime(d.balance.at) + (d.balance.error ? (' · ' + d.balance.error) : ''),
-      d.balance.ok ? 'xj-about-ok' : 'xj-about-bad')
-    if (d.balance.error) row('余额失败原因', String(d.balance.error).slice(0, 22) + (String(d.balance.error).length > 22 ? '…' : ''), '余额失败原因: ' + d.balance.error, 'xj-about-bad')
-  } else row('余额取数', '本次会话尚未取过', '余额取数: 本次会话尚未取过（点一次鲸鱼会触发）')
-  if (d.localSess && d.localSess.enabled) {
-    row('Local 统计', '已启用' + (d.localSess.files != null ? ' · ' + d.localSess.files + ' 个会话' : ''),
-      'Local 统计: 已启用 · 最近扫描 ' + aboutFmtTime(d.localSess.snapAt) + ' · 跳过 ' + (d.localSess.skipped != null ? d.localSess.skipped : '—') + ' · 延后 ' + (d.localSess.deferred != null ? d.localSess.deferred : '—'),
-      'xj-about-ok')
-  } else {
-    row('Local 统计', '未启用', 'Local 统计: 未启用 —— ' + ((d.localSess && d.localSess.reason) || '未配置 Local 模型'))
-  }
-  actRow('自检', aboutSelfResult || '检查中…',
-    '点击重新自检：只从浏览器访问本机两条插件路由（不联网、不耗 token）' + (aboutSelfDetail ? ('\n上次：' + aboutSelfDetail) : ''),
-    aboutSelfResult ? (/^通过/.test(aboutSelfResult) ? 'xj-about-ok' : 'xj-about-bad') : '',
-    function () { aboutSelfCheck() })
-  actRow('检查更新', aboutLastUpdate || '检查中…',
-    '点击重新检查 npm 上的最新版本（五个源并行：npmmirror / jsdelivr / unpkg / npmjs / npm-cli）',
-    '', function () { aboutCheckUpdate() })
-  secEnd()
+  aboutRows['检查更新'] = { line: updLine, val: updVal }
+  actBox.appendChild(updLine)
+  el.appendChild(actBox)
   var acts = aboutEl('div', 'xj-about-acts')
   function btn(text, fn, primary) {
     var bb = aboutEl('button', 'xj-about-btn' + (primary ? ' xj-about-btn-main' : ''), text)
@@ -3125,9 +2903,7 @@ function aboutRender() {
   }
   btn('仓库', function () { aboutOpenLink('https://github.com/GuestRyan/dsh2agy-xiaojiang') })
   btn('更新日志', function () { aboutOpenLink('https://github.com/GuestRyan/dsh2agy-xiaojiang/releases') })
-  btn('复制以上全部信息', function () { aboutCopyText(aboutDiagText(aboutData)) }, true)
   el.appendChild(acts)
-  el.appendChild(aboutEl('div', 'xj-about-note', '点任意一行复制该行；每节标题右侧可整节复制。自检只访问本机两条插件路由（不联网、不耗 token）。前端改动需 Ctrl+F5，宿主改动需重启服务。'))
   try { if (keepScroll > 0) el.scrollTop = keepScroll } catch (err) {}
 }
 function aboutLoad(force) {
@@ -3146,52 +2922,22 @@ function aboutLoad(force) {
   })
 }
 function aboutAutoProbe() {
-  try { aboutSelfCheck() } catch (err) {}
   try {
     var now = Date.now()
     if (!aboutCheckAt || now - aboutCheckAt > 10 * 60 * 1000) aboutCheckUpdate()
     else if (!aboutLastUpdate) aboutLastUpdate = '（10 分钟内已检查过）'
   } catch (err) {}
 }
-function aboutSelfCheck() {
-  var targets = ['/xiaojiang/size.json', '/xiaojiang/wait.json']
-  aboutSelfResult = '检查中…'
-  aboutSelfDetail = ''
-  if (!aboutUpdateRow('自检', '检查中…')) aboutRender()
-  Promise.all(targets.map(function (u) {
-    var t0 = Date.now()
-    return fetch(u, { cache: 'no-store' }).then(function (r) {
-      return r.json().then(function (j) {
-        var n = (j && typeof j === 'object') ? Object.keys(j).length : 0
-        return { u: u, ok: !!r.ok, code: r.status, ms: Date.now() - t0, fields: n }
-      }, function () {
-        return { u: u, ok: !!r.ok, code: r.status, ms: Date.now() - t0, fields: -1 }
-      })
-    }).catch(function (err) {
-      return { u: u, ok: false, code: 0, ms: Date.now() - t0, fields: -1, err: String((err && err.message) || err).slice(0, 40) }
-    })
-  })).then(function (rs) {
-    var bad = rs.filter(function (x) { return !x.ok })
-    aboutSelfDetail = rs.map(function (x) {
-      return aboutShortPath(x.u) + ' ' + (x.ok ? '200' : (x.code ? ('HTTP ' + x.code) : '失败')) + ' · ' + x.ms + 'ms · ' +
-        (x.fields >= 0 ? (x.fields + ' 字段') : (x.err || '解析失败'))
-    }).join('；')
-    aboutSelfResult = bad.length ? ('失败：' + bad.length + '/' + rs.length + ' 条') : ('通过（' + rs.length + ' 条路由）')
-    if (!aboutUpdateRow('自检', aboutSelfResult, /^通过/.test(aboutSelfResult) ? 'xj-about-ok' : 'xj-about-bad')) aboutRender()
-  })
-}
 function aboutCheckUpdate() {
   aboutLastUpdate = '检查中…'
   aboutCheckAt = Date.now()
   if (!aboutUpdateRow('检查更新', '检查中…')) aboutRender()
   fetch('/xiaojiang/update-check.json', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (d) {
-    aboutUpdateSource = (d && d.source) ? String(d.source) : ''
     if (!d || !d.ok) aboutLastUpdate = '检查失败：' + ((d && d.error) || '未知错误')
     else if (d.channel === 'dev') aboutLastUpdate = '开发版（最新发布 ' + d.latest + '）'
     else aboutLastUpdate = d.hasUpdate ? ('有新版本 ' + d.latest + '，当前 ' + d.current) : ('已是最新（' + d.current + '）')
     if (!aboutUpdateRow('检查更新', aboutLastUpdate)) aboutRender()
   }).catch(function (err) {
-    aboutUpdateSource = ''
     aboutLastUpdate = '检查失败：' + String((err && err.message) || err)
     if (!aboutUpdateRow('检查更新', aboutLastUpdate)) aboutRender()
   })
@@ -3531,7 +3277,6 @@ function openSoundSettingsPanel() {
         onRowClick: function () {
           
           
-          //     它就会一直飘在收起后的入口行上面（用户实测：收起设置项后已打开的下拉菜单没关）。
           
           // 与既有约定一致：菜单里点到别处也会 closeRolePanel() + closeAudioGroupPanel()。
           try { xjCustSelClose() } catch (err) {}
@@ -4127,9 +3872,7 @@ function openSoundSettingsPanel() {
     }
     function applyDefaults() {
       try {
-        // 旧实现调了 setVol/setSoundOn/setTurnCostOn（这三者都立即写 size.json），又把
         // 「取消快照」整体换成默认值、最后还 saveUsageSettings({resetEvents:true}) 立刻 PUT
-        // ⇒ 点「恢复默认」再点「取消」时磁盘上早已是默认值，取消等于没撤销（用户实测的 bug）。
         // 现在：这里只改内存缓冲 + 控件显示（直接改 .value/.checked 不派发 input/change，
         // 所以碰不到那三个落盘 setter）；点「保存」由 saveAll() 提交，「取消」由 cleanup(true)
         // 按**打开面板时**的快照回滚（因此下面不再重写 snapVol/snapSoundOn/snapTurnCostOn）。
@@ -4198,7 +3941,6 @@ function openSoundSettingsPanel() {
           fillSoundSelect(u.sel, cfg.sel)
         })
         refreshSummaries()
-        // 旧实现在这里乐观写了内存镜像（events + taskEnd）并立刻发 resetEvents；而「取消」只能
         // 回滚那三个标量 ⇒ 内存镜像停在默认值、磁盘却是旧值，表现为「取消后重新打开面板看到
         // 的还是默认值」。现在整套动作都只是缓冲：
         //   · 事件类键        = sndBuf（saveAll 里由 eventsPayload() 取，保存时 mergeEventsLocal + PUT）
@@ -4822,7 +4564,6 @@ function apiUsageSourceLabel(src) {
 }
 // 模型列表加载：并发合并 + 失败退避重试 + 失败态可重试。
 
-// 旧实现失败后既不重试、也不重绘，界面就一直停在「加载中」直到手动刷新页面。
 var apiModelsLoading = false
 var apiModelsWaiters = []
 var apiModelsError = ''
@@ -5802,7 +5543,6 @@ function openApiModelMenu(modelId) {
     }, function () { openModelAlertBudget(modelId, 'budget', function () { openApiModelMenu(modelId) }) })
     rowOf('额度（订阅/资源包）', function () { return apiQuotaSummary(modelId) },
       function () { openModelQuotaEditor(modelId) })
-    // 注意：开关按「是不是 Local 模型」（apiLocalOf 非空）显示，**不能**按 .ok 判断 ——
     // 关掉时 .ok 就是 false，那样开关会自己消失、再也没法打开。
     if (apiLocalOf(modelId)) {
       var ct = document.createElement('div')
@@ -13872,7 +13612,6 @@ var bubbleBox = document.createElement('div')
 bubbleBox.className = 'xj-pop'
 
 //   ⚠️ 血的教训：`bubbleBox` 里除了 SVG 还挂着 gifEl 与 textBox（泡泡内容）——
-//     展示时若整段重写 `bubbleBox.innerHTML`，就会把**内容和动图一起删掉**（用户实测"泡泡内什么都不显示了"）。
 //     所以运行期只重写这层专属容器，兄弟节点一个都不碰。
 //   ⚠️ 内置经典框的输出与历史写死值**逐字符一致**（探针 `_v815` 冻结比对），所以外观零变化。
 var bubbleShapeBox = document.createElement('div')
@@ -13945,7 +13684,12 @@ var agyPillEl = document.createElement('button')
 agyPillEl.type = 'button'
 agyPillEl.className = 'xj-agy-pill'
 agyPillEl.title = '5小时额度: --%\n本周额度: --%\n今日已用: 0词元\n估算参考: $0.00'
-agyPillEl.innerHTML = '<span class="xj-agy-v5h">--%</span><span class="xj-agy-vwk">--%</span><span class="xj-agy-vtok">0词元</span>'
+agyPillEl.innerHTML = '<svg class="xj-agy-ring" viewBox="0 0 20 20" aria-hidden="true">' +
+  '<circle class="xj-agy-rt5h" cx="10" cy="10" r="8" fill="none" stroke="#64748b" stroke-opacity="0.24" stroke-width="2.2"/>' +
+  '<circle class="xj-agy-rf5h" cx="10" cy="10" r="8" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="50.27" stroke-dashoffset="50.27" transform="rotate(-90 10 10)"/>' +
+  '<circle class="xj-agy-rtwk" cx="10" cy="10" r="4.6" fill="none" stroke="#64748b" stroke-opacity="0.24" stroke-width="2"/>' +
+  '<circle class="xj-agy-rfwk" cx="10" cy="10" r="4.6" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-dasharray="28.90" stroke-dashoffset="28.90" transform="rotate(-90 10 10)"/>' +
+  '</svg><span class="xj-agy-v5h">--%</span><span class="xj-agy-sep">/</span><span class="xj-agy-vwk">--%</span><span class="xj-agy-div"></span><span class="xj-agy-vtok">0词元</span>'
 agyPillEl.addEventListener('click', function (e) {
   e.stopPropagation()
   try {
@@ -13957,20 +13701,26 @@ agyPillEl.addEventListener('click', function (e) {
   } catch (err) {}
 })
 var xjPillFlashTimer = null
+function xjEndAgyPillRefresh() {
+  try {
+    if (xjPillFlashTimer) { clearTimeout(xjPillFlashTimer); xjPillFlashTimer = null }
+    if (agyPillEl) agyPillEl.classList.remove('xj-agy-refreshing')
+  } catch (err) {}
+}
 function xjFlashAgyPill() {
   try {
     if (!agyPillEl) return
     if (xjPillFlashTimer) { clearTimeout(xjPillFlashTimer); xjPillFlashTimer = null }
-    agyPillEl.classList.remove('xj-agy-refreshing')
-    void agyPillEl.offsetWidth
     agyPillEl.classList.add('xj-agy-refreshing')
-    var clear = function () {
-      try { agyPillEl.classList.remove('xj-agy-refreshing') } catch (err) {}
-      if (xjPillFlashTimer) { clearTimeout(xjPillFlashTimer); xjPillFlashTimer = null }
-    }
-    agyPillEl.addEventListener('animationend', clear, { once: true })
-    xjPillFlashTimer = setTimeout(clear, 640)
+    xjPillFlashTimer = setTimeout(xjEndAgyPillRefresh, 25000)
   } catch (err) {}
+}
+function xjQuotaColor(pct) {
+  if (typeof pct !== 'number' || !isFinite(pct)) return '#94a3b8'
+  if (pct > 75) return '#34d399'
+  if (pct > 50) return '#60a5fa'
+  if (pct > 25) return '#fbbf24'
+  return '#f87171'
 }
 function xjQuotaPctClass(pct) {
   if (typeof pct !== 'number' || !isFinite(pct)) return 'xj-agy-pct-na'
@@ -13996,6 +13746,13 @@ function xjUpdateAgyPill() {
     vwkEl.textContent = wkPill
     vwkEl.className = 'xj-agy-vwk ' + xjQuotaPctClass(nums.wk)
     vtokEl.textContent = nums.tok
+    var c5 = xjQuotaColor(nums.h5), cw = xjQuotaColor(nums.wk)
+    var p5 = nums.h5 !== null ? Math.max(0, Math.min(100, nums.h5)) : 0
+    var pw = nums.wk !== null ? Math.max(0, Math.min(100, nums.wk)) : 0
+    var rf5 = agyPillEl.querySelector('.xj-agy-rf5h'), rt5 = agyPillEl.querySelector('.xj-agy-rt5h')
+    var rfw = agyPillEl.querySelector('.xj-agy-rfwk'), rtw = agyPillEl.querySelector('.xj-agy-rtwk')
+    if (rf5 && rt5) { rt5.setAttribute('stroke', c5); rf5.setAttribute('stroke', c5); rf5.setAttribute('stroke-dashoffset', (50.265 * (1 - p5 / 100)).toFixed(2)) }
+    if (rfw && rtw) { rtw.setAttribute('stroke', cw); rfw.setAttribute('stroke', cw); rfw.setAttribute('stroke-dashoffset', (28.903 * (1 - pw / 100)).toFixed(2)) }
     agyPillEl.setAttribute('data-tone', (q && q.tone) || (nums.h5 !== null ? 'ok' : 'warning'))
     var h5Tip = (q && q.gemini && q.gemini.h5)
       ? (q.gemini.h5.remainingPct + '% (' + q.gemini.h5.countdown + '后重置)')
@@ -14035,6 +13792,126 @@ try {
   window.__xiaojiangBodyNodes = xjBodyNodes
   window.__xiaojiangRefresh = function (manual) { try { if (!busy) refresh(manual !== false); else setTimeout(function () { refresh(manual !== false) }, 350) } catch (err) {} }
   window.__xiaojiangReloadRoles = function () { try { return loadRoles() } catch (err) {} }
+  var xjLastSyncSig = ''
+  window.__xiaojiangResyncAll = function (force) {
+    try {
+      if (!force && typeof dragging !== 'undefined' && dragging) return Promise.resolve(false)
+      return Promise.all([
+        fetch(SIZE_URL, { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.json() : null }).catch(function () { return null }),
+        fetch('/xiaojiang/agy-config.json', { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.json() : null }).catch(function () { return null }),
+        fetch('/xiaojiang/roles.json', { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.json() : null }).catch(function () { return null }),
+      ]).then(function (res) {
+        var sz = res[0], cfg = res[1], rl = res[2]
+        var s = cfg && cfg.settings ? cfg.settings : null
+        var sig = JSON.stringify([
+          sz ? [sz.scale, sz.sound, sz.pressOn, sz.vol, sz.soundSet, sz.bubbleOn, sz.turnCostOn, sz.scrollGapOn, sz.scrollGapPx, sz.menuBtnHide] : null,
+          s ? [s.tokenUnit, s.linkedSkinAutoSwitch, s.modelHairpin, s.clickRefreshCooldownSec] : null,
+          rl ? rl.selectedRole : null,
+        ])
+        if (!force && sig === xjLastSyncSig) return false
+        xjLastSyncSig = sig
+        if (sz && typeof sizeCfgApply === 'function') {
+          var sizeChanged = (typeof sz.scale === 'number' && sz.scale !== state.scale) ||
+            (typeof sz.sound === 'boolean' && sz.sound !== soundOn) ||
+            (typeof sz.pressOn === 'boolean' && sz.pressOn !== pressOn) ||
+            (typeof sz.vol === 'number' && sz.vol !== soundVol) ||
+            (typeof sz.soundSet === 'string' && sz.soundSet && sz.soundSet !== soundSet) ||
+            (typeof sz.bubbleOn === 'boolean' && sz.bubbleOn !== bubbleOn) ||
+            (typeof sz.turnCostOn === 'boolean' && sz.turnCostOn !== turnCostOn) ||
+            (typeof sz.scrollGapOn === 'boolean' && sz.scrollGapOn !== scrollGapOn) ||
+            (typeof sz.scrollGapPx === 'number' && Math.round(sz.scrollGapPx) !== scrollGapPx) ||
+            (typeof sz.menuBtnHide === 'boolean' && sz.menuBtnHide !== menuBtnHide)
+          if (sizeChanged || force) sizeCfgApply(sz)
+        }
+        if (s && typeof state !== 'undefined' && state) {
+          var unitChanged = (s.tokenUnit === 'en' || s.tokenUnit === 'zh') && s.tokenUnit !== state.tokenUnit
+          if (unitChanged) {
+            state.tokenUnit = s.tokenUnit
+            try { if (typeof xjSyncUnitBtn === 'function') xjSyncUnitBtn() } catch (err) {}
+            try { if (typeof refresh === 'function' && !busy) refresh(false) } catch (err) {}
+          }
+          if (typeof s.linkedSkinAutoSwitch === 'boolean' && s.linkedSkinAutoSwitch !== state.linkedSkinAutoSwitch) {
+            state.linkedSkinAutoSwitch = s.linkedSkinAutoSwitch
+            try { if (typeof xjSyncLinkedSkinBtn === 'function') xjSyncLinkedSkinBtn() } catch (err) {}
+            if (!state.linkedSkinAutoSwitch && typeof xjApplyPilotOverride === 'function') xjApplyPilotOverride(false)
+          }
+          if (typeof s.modelHairpin === 'boolean' && s.modelHairpin !== state.modelHairpin) {
+            state.modelHairpin = s.modelHairpin
+            try { if (typeof xjSyncHairpinBtn === 'function') xjSyncHairpinBtn() } catch (err) {}
+            try { if (typeof xjSyncHairpin === 'function') xjSyncHairpin() } catch (err) {}
+          }
+          if (s.clickRefreshCooldownSec !== undefined) {
+            var cd = xjNormalizeClickCooldown(s.clickRefreshCooldownSec)
+            if (cd !== state.clickRefreshCooldownSec) {
+              state.clickRefreshCooldownSec = cd
+              try { if (typeof xjSyncClickCooldownUI === 'function') xjSyncClickCooldownUI() } catch (err) {}
+            }
+          }
+        }
+        if (rl && rl.selectedRole && typeof currentRole !== 'undefined' && currentRole && rl.selectedRole !== currentRole.id) {
+          try { loadRoles() } catch (err) {}
+        }
+        return true
+      }).catch(function () { return false })
+    } catch (err) { return Promise.resolve(false) }
+  }
+  window.__xiaojiangApplySnapshot = function (snap) {
+    try {
+      if (!snap || typeof snap !== 'object') return false
+      var sz = snap.size || null
+      var s = snap.settings || null
+      if (sz && typeof sizeCfgApply === 'function') {
+        sizeCfgApply(sz)
+      }
+      if (s && typeof state !== 'undefined' && state) {
+        var unitChanged = (s.tokenUnit === 'en' || s.tokenUnit === 'zh') && s.tokenUnit !== state.tokenUnit
+        if (unitChanged) {
+          state.tokenUnit = s.tokenUnit
+          try { if (typeof xjSyncUnitBtn === 'function') xjSyncUnitBtn() } catch (err) {}
+          try { if (typeof refresh === 'function' && !busy) refresh(false) } catch (err) {}
+        }
+        if (typeof s.linkedSkinAutoSwitch === 'boolean' && s.linkedSkinAutoSwitch !== state.linkedSkinAutoSwitch) {
+          state.linkedSkinAutoSwitch = s.linkedSkinAutoSwitch
+          try { if (typeof xjSyncLinkedSkinBtn === 'function') xjSyncLinkedSkinBtn() } catch (err) {}
+          if (!state.linkedSkinAutoSwitch && typeof xjApplyPilotOverride === 'function') xjApplyPilotOverride(false)
+        }
+        if (typeof s.modelHairpin === 'boolean' && s.modelHairpin !== state.modelHairpin) {
+          state.modelHairpin = s.modelHairpin
+          try { if (typeof xjSyncHairpinBtn === 'function') xjSyncHairpinBtn() } catch (err) {}
+          try { if (typeof xjSyncHairpin === 'function') xjSyncHairpin() } catch (err) {}
+        }
+        if (s.clickRefreshCooldownSec !== undefined) {
+          var cd = xjNormalizeClickCooldown(s.clickRefreshCooldownSec)
+          if (cd !== state.clickRefreshCooldownSec) {
+            state.clickRefreshCooldownSec = cd
+            try { if (typeof xjSyncClickCooldownUI === 'function') xjSyncClickCooldownUI() } catch (err) {}
+          }
+        }
+      }
+      if (Array.isArray(snap.audioGroups) && snap.audioGroups.length) {
+        audioGroups = snap.audioGroups
+        try { if (typeof renderAudioGroupPanel === 'function') renderAudioGroupPanel() } catch (err) {}
+      }
+      if (snap.selectedRole && typeof currentRole !== 'undefined' && currentRole && snap.selectedRole !== currentRole.id) {
+        try { loadRoles() } catch (err) {}
+      } else if (Array.isArray(snap.roles) && typeof roles !== 'undefined' && Array.isArray(roles)) {
+        var curSig = roles.map(function (r) { return r && r.id + ':' + (r.pinned ? '1' : '0') }).join(',')
+        var nextSig = snap.roles.map(function (r) { return r && r.id + ':' + (r.pinned ? '1' : '0') }).join(',')
+        if (curSig !== nextSig) { try { loadRoles() } catch (err) {} }
+      }
+      return true
+    } catch (err) { return false }
+  }
+  window.__xiaojiangOpenEditor = function (kind) {
+    try {
+      if (kind === 'role-import' && typeof roleFileInput !== 'undefined' && roleFileInput) { roleFileInput.click(); return true }
+      if (kind === 'sound' && typeof openSoundSettingsPanel === 'function') { openSoundSettingsPanel(); return true }
+      if (kind === 'bubble' && typeof openBubbleEditor === 'function') { openBubbleEditor(); return true }
+      if (kind === 'snap' && typeof openSnapModal === 'function') { openSnapModal(); return true }
+      if (kind === 'res' && typeof openResManager === 'function') { openResManager(); return true }
+    } catch (err) {}
+    return false
+  }
   window.__xiaojiangDisablePilotOverride = function () {
     xjPilotPollSeq += 1
     if (typeof state !== 'undefined' && state) state.linkedSkinAutoSwitch = false
@@ -14129,6 +14006,7 @@ try {
       isOrchestrator: xjHairpinLastIsOrch,
       isWorking: xjHairpinLastIsWorking,
       element: xjHairpinLastElementKey || null,
+      effort: xjHairpinLastEffort || null,
       roleId: roleId,
       anchor: xjHairpinAnchorFor(roleId),
     }
@@ -14524,7 +14402,6 @@ function restoreBubbleLines() {
 var costBubbleTimer = null // 旧版计时器保留声明(新版 bubbleClearAll 仍清理)
 var bubbleTtlTimer = null
 
-// 浏览器会把定时器节流甚至挂起，于是"5 秒后收起"变成几十秒甚至永远不收（用户实测：点击泡一直不消失、
 // 刷新即恢复）。所以同时记一个**截止时刻**，在页面重新可见 / 拿到焦点时结算一次；再配一个每秒巡检兜底。
 var bubbleTtlDeadline = 0
 function bubbleTtlArmed(ttlMs) {
@@ -14990,7 +14867,6 @@ function framePresetWarnOnce(preset) {
 }
 // 把框写进真实泡泡（保持类名不变 ⇒ 现有 CSS 过渡/动画与 measureBubbleCenter 都照旧）
 
-//   那会把 gifEl（动图）与 textBox（泡泡内容）一起删掉（用户实测过"泡泡内什么都不显示"）。
 function applyBubbleFrame(frame, override) {
   try {
     if (!bubbleBox) return false
@@ -15631,7 +15507,6 @@ function frameEditSlotContentBox(kind) {
       var oy = r.y + (r.h - dh) / 2
       return { x: ox + dw * ob.fx, y: oy + dh * ob.fy, w: dw * ob.fw, h: dh * ob.fh }
     }
-    //   所以这里**不再**乘 scale、也**不再**加位移（旧实现在椭圆模式下重复施加 ⇒ 框比泡泡走得远）。
     var onCanvas = frameEditShapeBoxOnCanvas(kind)
     if (onCanvas && onCanvas.w > 0 && onCanvas.h > 0) return onCanvas
     // 量不到（元素还没渲染 / getBBox 不可用）⇒ 退回按**标称小框** + scale + 位移估算
@@ -17686,7 +17561,6 @@ function apiQuotaSummary(modelId) {
   if (!i) return '已开启（未填总量）'
   return (i.mode === 'localSess' ? 'Local · ' : (i.mode === 'auto' ? '自动 · ' : '手动 · ')) + '已用 ' + apiQuotaPctText(modelId) + ' · 剩 ' + apiFmtQuotaNum(i.left) + apiQuotaUnitSuffix(i)
 }
-// —— Local 模式：本地会话统计（host 读 ~/.local/sessions 得到，机器级数据）——
 function apiLocalOf(modelId) {
   var m = apiModelById(modelId)
   return (m && m.localSess) || null
@@ -18877,7 +18751,6 @@ function bubbleNext() {
     hideBubble()
   } catch (err) {}
 }
-// —— 覆盖旧实现 ——
 function showBubble() {
   // 通用打开(余额变化等事件):当作“开新轮从第1项”,打断当前手动/随机内容
   if (!bubbleOn) return
@@ -19090,7 +18963,6 @@ function showWaitBubble(kind, p) {
 function hideWaitBubble() {
   try {
     
-    // 一旦它与场景不同步（showWaitBubble 换类型的旧实现就会造成）就永远走不到关闭分支 ⇒ 泡泡卡死。
     var showingWait = !!((bubbleScene && bubbleScene.kind === 'wait') || (xjSysItem && xjSysItem.kind === 'wait') || waitShown)
     var beforeLen = xjSysQueue.length
     // 排队中但还没轮到的等待项作废（等待项永远只保留最新一条，见 showWaitBubble）
@@ -19368,7 +19240,6 @@ function balanceRetryLater() {
 function refresh(manual) {
   if (busy) return
   busy = true
-  if (manual) { try { if (typeof xjFlashAgyPill === 'function') xjFlashAgyPill() } catch (err) {} }
   if (animDelayTimer) { clearTimeout(animDelayTimer); animDelayTimer = null }
   if (manual || state.balance === null) { state.status = 'loading'; render() }
   var ctrl = null
@@ -19478,7 +19349,6 @@ var scrollGapPx = 17
 var menuBtnHide = false // 主菜单开关:隐藏挂件菜单按钮,改为右键小江唤出菜单
 
 // 所以这里保持默认 true 是安全的（不会让没配 Local 的用户被扫盘），也不会因为一次普通保存
-// 就把老用户的开关写成 false。开关 UI 现只在 Local 模型的设置子菜单里（见 localSessStatsCheckbox）。
 var localStatsOn = true
 
 // #97 根因：首次 GET 还没落地就 PUT，会把内存里的默认值整包写进服务端（重启后设置被洗成默认值）。
@@ -19678,10 +19548,11 @@ function setLocalStatsOn(v) {
   else after()
 }
 function scaleToDisplay(s) {
-  return Math.round((s - MIN_SCALE) / ((MAX_SCALE - MIN_SCALE) / 19)) + 1
+  var clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(s) || 1))
+  return Math.round(clamped * 100)
 }
 function setScale(v) {
-  var next = Math.round(Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(v))) * 10) / 10
+  var next = Math.round(Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(v) || 1)) * 20) / 20
   // 缩放测量需要 left/top 立即到位：临时禁用过渡（滚轮/数字框路径没有
   // 滑块 pointerdown 的 transition:none，否则 r2 测的是过渡起点导致错锚点）
   var prevTrans = root.style.transition
@@ -19898,7 +19769,6 @@ function playPress() {
   if (!soundOn) return
   // 原实现里 pressAudio 为空时直接 return，跳过了 releasePlayed = false；而 playRelease()
   // 一旦把 releasePlayed 置为 true 就再没有任何地方复位它 → 结果是只有第一次松开有声音，
-  // 之后每次点击都静音（用户实测：新建音效组只填松开音时复现）。
   if (releaseAudio) {
     releaseAudio.pause()
     releaseAudio.currentTime = 0
@@ -19998,7 +19868,10 @@ var menuOpen = false
 var menuClosedAt = 0 // 最近一次关闭菜单的时刻(用于避免"关掉后同一次手势又把它长按打开")
 function toggleMenu() {
   
-  try { resyncSizeCfg() } catch (err) {}
+  try {
+    if (typeof window.__xiaojiangResyncAll === 'function') window.__xiaojiangResyncAll(true)
+    else resyncSizeCfg()
+  } catch (err) {}
   menuOpen = !menuOpen
   if (menuOpen) positionMenu()
   menuBox.classList.toggle('xj-menu-open', menuOpen)
@@ -20230,10 +20103,13 @@ function selectRole(id) {
   } catch (err) {}
 }
 // ===== AntigravityW_EXPRESSION_ENGINE BEGIN =====
-var AntigravityW_EXPRESSION_FRAMES = ['idle', 'eat', 'wait', 'xd', 'grin']
+var AntigravityW_EXPRESSION_FRAMES = ['idle', 'eat', 'wait', 'xd', 'grin', 'think', 'chin', 'sad']
 var AntigravityW_EXPRESSION_ROLE_IDS = ['default', 'yo']
 function xjExpressionRoleSupported(roleId) {
   return AntigravityW_EXPRESSION_ROLE_IDS.indexOf(roleId) >= 0
+}
+function xjExpressionIsDefaultRole() {
+  return !!(typeof currentRole !== 'undefined' && currentRole && currentRole.id === 'default')
 }
 var AntigravityW_EXPRESSION_XD_MS = 1200
 var AntigravityW_EXPRESSION_GRIN_MS = 2500
@@ -20243,6 +20119,8 @@ var xjExpression = {
   base: 'idle',
   override: '',
   overrideTimer: null,
+  persistentGrin: false,
+  lastTurnKey: '',
   taps: [],
   lastBase: 'idle',
 }
@@ -20254,6 +20132,7 @@ function xjExpressionActive() {
 function xjExpressionFrame() {
   if (!xjExpressionActive()) return 'idle'
   if (xjExpression.override) return xjExpression.override
+  if (xjExpression.base === 'idle' && xjExpression.persistentGrin && xjExpressionIsDefaultRole()) return 'grin'
   return xjExpression.base || 'idle'
 }
 function xjExpressionApply(force) {
@@ -20274,6 +20153,8 @@ function xjExpressionFlash(frame, ms) {
 }
 function xjExpressionTap() {
   if (!xjExpressionActive()) return
+  // 用户点击挂件时立即解除“任务完成后持续开心”态
+  if (xjExpression.persistentGrin) xjExpression.persistentGrin = false
   var now = Date.now()
   var taps = []
   for (var i = 0; i < xjExpression.taps.length; i++) {
@@ -20289,10 +20170,16 @@ function xjExpressionTap() {
   }
 }
 var AntigravityW_EXPRESSION_WAIT_SELECTORS = [
-  '.inline-permission-card', '.inline-card', '.ask-question', '.subagent-approve',
+  '.inline-permission-card', '.ask-question', '.subagent-approve',
   '[data-testid*="permission-card"]', '[data-testid*="permission-prompt"]', '[data-testid*="permission-dialog"]', '[data-testid*="permission-request"]',
-  '[data-testid*="approve"]', '[data-testid*="ask-question"]',
+  '[data-testid*="approval-card"]', '[data-testid*="ask-question"]',
 ]
+var xjTranscriptActivity = 'idle'
+var xjTranscriptActivityAt = 0
+var xjTranscriptInPlanMode = false
+var xjTranscriptHasError = false
+var xjTranscriptHasBgWork = false
+var xjTranscriptTurnKey = ''
 var AntigravityW_EXPRESSION_EAT_SELECTORS = [
   '[data-testid*="stop"]', '[data-testid*="cancel"]',
   'button[aria-label*="Stop" i]', 'button[aria-label*="停止"]', 'button[aria-label*="取消生成"]',
@@ -20366,7 +20253,7 @@ function xjExpressionMatches(selectors, opts) {
 function xjExpressionActionButtonsVisible() {
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false
   var roots = xjExpressionRoots(true)
-  var words = /^(proceed|allow|approve|submit|允许|批准|继续|提交|确认)$/i
+  var words = /^(allow|approve|run command|always allow|允许|批准|同意执行)$/i
   for (var r = 0; r < roots.length; r++) {
     var root = roots[r]
     if (!root || typeof root.querySelectorAll !== 'function') continue
@@ -20374,7 +20261,9 @@ function xjExpressionActionButtonsVisible() {
     try { found = root.querySelectorAll('button') } catch (err) { continue }
     for (var i = 0; i < found.length; i++) {
       var btn = found[i]
+      if (btn.disabled || btn.getAttribute && btn.getAttribute('aria-disabled') === 'true') continue
       if (xjExpressionInWidget(btn)) continue
+      if (btn.closest && btn.closest('[data-composer-input], form, [data-testid*="composer"], [data-testid*="thinking"], [data-testid*="reasoning"]')) continue
       if (!xjExpressionVisible(btn)) continue
       var txt = String((btn.textContent || btn.innerText || btn.value || '')).trim()
       if (words.test(txt)) return true
@@ -20384,28 +20273,62 @@ function xjExpressionActionButtonsVisible() {
 }
 function xjExpressionDetect() {
   if (!xjExpressionActive()) return 'idle'
+  var isDef = xjExpressionIsDefaultRole()
+  var txFresh = xjTranscriptActivityAt > 0 && (Date.now() - xjTranscriptActivityAt) < 15000
+  // 1. 伤心：上游报错（仅默认皮肤），直到错误解除后再恢复
+  if (isDef && txFresh && xjTranscriptHasError) return 'sad'
+  // 2. 等待：上游 ask_question / 等待审批优先，严格权限 DOM 兜底
+  if (txFresh && xjTranscriptActivity === 'waiting') return 'wait'
   if (xjExpressionMatches(AntigravityW_EXPRESSION_WAIT_SELECTORS) || xjExpressionActionButtonsVisible()) return 'wait'
-  if (xjExpressionMatches(AntigravityW_EXPRESSION_EAT_SELECTORS, { chatOnly: true, skipGenericDialog: true })) return 'eat'
+  // 3. 运行中：默认皮肤区分 Plan(思考) vs Work(干饭)；其他皮肤保持干饭
+  var isRunning = (txFresh && xjTranscriptActivity === 'running') ||
+    xjExpressionMatches(AntigravityW_EXPRESSION_EAT_SELECTORS, { chatOnly: true, skipGenericDialog: true })
+  if (isRunning) {
+    if (isDef) {
+      var inPlan = (txFresh && xjTranscriptInPlanMode) || (xjHairpinLastIsOrch && xjHairpinLastPhase === 'plan')
+      if (inPlan) return 'think'
+    }
+    return 'eat'
+  }
+  // 4. 托腮：主任务运行结束，但上游仍有后台任务或子代理在跑（仅默认皮肤）
+  if (isDef && txFresh && xjTranscriptHasBgWork) return 'chin'
   return 'idle'
 }
 function xjExpressionTick() {
   if (!xjExpressionActive()) {
-    if (xjExpression.base !== 'idle' || xjExpression.override || xjExpression.taps.length) xjExpressionReset()
+    if (xjExpression.base !== 'idle' || xjExpression.override || xjExpression.persistentGrin || xjExpression.taps.length) xjExpressionReset()
     return
   }
   var next = xjExpressionDetect()
   var prev = xjExpression.base
   xjExpression.base = next
-  if (prev === 'eat' && next === 'idle' && !xjExpression.override) {
-    xjExpressionFlash('grin', AntigravityW_EXPRESSION_EAT_TO_IDLE_GRIN_MS)
-  } else {
+  // 下个任务开始（新 USER_INPUT 或进入非待机态）立即清除持续开心
+  if (xjTranscriptTurnKey && xjExpression.lastTurnKey && xjTranscriptTurnKey !== xjExpression.lastTurnKey) {
+    xjExpression.persistentGrin = false
+  }
+  if (xjTranscriptTurnKey) xjExpression.lastTurnKey = xjTranscriptTurnKey
+  if (next !== 'idle') {
+    xjExpression.persistentGrin = false
+  }
+  if (xjExpressionIsDefaultRole()) {
+    // 默认皮肤：任务（干饭/思考）正常完成后持续保持开心，直到下个任务开始或用户点击挂件
+    if ((prev === 'eat' || prev === 'think') && next === 'idle') {
+      xjExpression.persistentGrin = true
+    }
     xjExpressionApply(false)
+  } else {
+    if (prev === 'eat' && next === 'idle' && !xjExpression.override) {
+      xjExpressionFlash('grin', AntigravityW_EXPRESSION_EAT_TO_IDLE_GRIN_MS)
+    } else {
+      xjExpressionApply(false)
+    }
   }
   xjExpression.lastBase = next
 }
 function xjExpressionReset() {
   if (xjExpression.overrideTimer) { try { clearTimeout(xjExpression.overrideTimer) } catch (err) {} xjExpression.overrideTimer = null }
   xjExpression.override = ''
+  xjExpression.persistentGrin = false
   xjExpression.base = 'idle'
   xjExpression.lastBase = 'idle'
   xjExpression.taps = []
@@ -20415,6 +20338,7 @@ function xjExpressionState() {
     active: xjExpressionActive(),
     base: xjExpression.base,
     override: xjExpression.override,
+    persistentGrin: xjExpression.persistentGrin,
     frame: xjExpressionFrame(),
     tapCount: xjExpression.taps.length,
   }
@@ -20473,10 +20397,20 @@ var AntigravityW_HAIRPIN_ANCHORS = {
   cat_ride_jiang: { left: 37, top: 20, rotate: -14, scale: 0.96 },
   _fallback: { left: 27, top: 23, rotate: -17, scale: 0.96 },
 }
+var AntigravityW_EFFORT_ORDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+var AntigravityW_DEFAULT_EFFORT_TIERS = {
+  neon: ['low', 'medium', 'high', 'xhigh'],
+  helium: ['low', 'medium', 'high', 'xhigh'],
+  hydrogen: ['low', 'medium', 'high', 'xhigh'],
+  carbon: ['low', 'medium', 'high'],
+  argon: ['low', 'medium', 'high'],
+}
 var xjHairpinLayer = xjHairpinLayer || null
 var xjHairpinEl = xjHairpinEl || null
 var xjHairpinOverrideModel = typeof xjHairpinOverrideModel === 'string' ? xjHairpinOverrideModel : null
 var xjHairpinLastElementKey = xjHairpinLastElementKey || ''
+var xjHairpinLastRenderKey = xjHairpinLastRenderKey || ''
+var xjHairpinLastEffort = xjHairpinLastEffort || null
 var xjHairpinLastRawModel = xjHairpinLastRawModel || ''
 var xjHairpinLastSelectorModel = xjHairpinLastSelectorModel || ''
 var xjHairpinLastPhase = xjHairpinLastPhase || 'idle'
@@ -20624,6 +20558,15 @@ function xjPollSessionActiveModel(cid) {
         xjHairpinSessionCid = cid
         xjHairpinSessionModel = String(d.model || '').trim()
         xjHairpinSessionPhase = String(d.phase || '').trim()
+        if (d.activity === 'running' || d.activity === 'waiting' || d.activity === 'idle') {
+          xjTranscriptActivity = d.activity
+        }
+        xjTranscriptInPlanMode = d.inPlanMode === true
+        xjTranscriptHasError = d.hasError === true
+        xjTranscriptHasBgWork = d.hasBackgroundWork === true
+        if (typeof d.turnKey === 'string') xjTranscriptTurnKey = d.turnKey
+        xjTranscriptActivityAt = Date.now()
+        try { if (typeof xjExpressionTick === 'function') xjExpressionTick() } catch (err) {}
         xjSyncHairpin()
       })
       .catch(function () {})
@@ -20651,11 +20594,24 @@ function xjResolveEffectiveModel() {
     xjHairpinSessionModel = ''
     xjHairpinSessionPhase = ''
     xjHairpinLastPollAt = 0
+    xjTranscriptActivity = 'idle'
+    xjTranscriptActivityAt = 0
+    xjTranscriptInPlanMode = false
+    xjTranscriptHasError = false
+    xjTranscriptHasBgWork = false
+    xjTranscriptTurnKey = ''
+    if (typeof xjExpression !== 'undefined' && xjExpression) {
+      xjExpression.persistentGrin = false
+      xjExpression.lastTurnKey = ''
+    }
+    try { if (typeof xjExpressionTick === 'function') xjExpressionTick() } catch (err) {}
   }
   if (working && !xjHairpinPrevWorking) {
     xjHairpinLastPollAt = 0
   }
   xjHairpinPrevWorking = working
+  // 任意会话（不限于 Orchestrator）都节流轮询上游 transcript.jsonl，供表情状态机（think/eat/wait/chin/sad/grin）驱动
+  if (cid) xjPollSessionActiveModel(cid)
 
   if (!working) {
     return {
@@ -20705,10 +20661,81 @@ function xjResolveEffectiveModel() {
     phase: 'work',
   }
 }
-function xjRenderHairpinSvg(el) {
+function xjParseEffortToken(rawModel) {
+  var s = String(rawModel == null ? '' : rawModel).toLowerCase()
+  if (!s) return ''
+  if (/(?:^|[^a-z0-9])(minimal|min)(?:$|[^a-z0-9])|极低|最低/.test(s)) return 'minimal'
+  if (/(?:^|[^a-z0-9])(xhigh|x-high|extra[\s_-]*high)(?:$|[^a-z0-9])|极高|超高/.test(s)) return 'xhigh'
+  if (/(?:^|[^a-z0-9])(max|ultra)(?:$|[^a-z0-9])|最高/.test(s)) return 'max'
+  if (/(?:^|[^a-z0-9])(high)(?:$|[^a-z0-9])|高/.test(s)) return 'high'
+  if (/(?:^|[^a-z0-9])(medium|med)(?:$|[^a-z0-9])|中/.test(s)) return 'medium'
+  if (/(?:^|[^a-z0-9])(low)(?:$|[^a-z0-9])|低/.test(s)) return 'low'
+  return ''
+}
+function xjResolveThinkingEffort(rawModel, elementKey) {
+  var token = xjParseEffortToken(rawModel)
+  if (!token) return null
+  var liveMap = (typeof state !== 'undefined' && state && state.antigravityQuota && state.antigravityQuota.modelEffortTiers)
+    ? state.antigravityQuota.modelEffortTiers
+    : null
+  var rawTiers = (liveMap && Array.isArray(liveMap[elementKey]) && liveMap[elementKey].length > 0)
+    ? liveMap[elementKey]
+    : (AntigravityW_DEFAULT_EFFORT_TIERS[elementKey] || ['low', 'medium', 'high'])
+  var tiers = rawTiers.slice()
+  if (tiers.indexOf(token) < 0) {
+    tiers.push(token)
+    tiers.sort(function (a, b) {
+      return AntigravityW_EFFORT_ORDER.indexOf(a) - AntigravityW_EFFORT_ORDER.indexOf(b)
+    })
+  }
+  var idx = tiers.indexOf(token)
+  if (idx < 0) return null
+  return {
+    token: token,
+    level: idx + 1,
+    total: tiers.length,
+    tiers: tiers,
+  }
+}
+function xjRenderHairpinSvg(el, effort, isOrchestrator) {
   if (!el) return ''
   var gradId = 'xj-hp-g-' + el.key
-  var textStroke = el.fg === '#ffffff' ? ' style="paint-order:stroke" stroke="rgba(15,23,42,0.35)" stroke-width="1.4"' : ''
+  var textFill = isOrchestrator ? '#ffd700' : el.fg
+  var textStroke = isOrchestrator
+    ? ' style="paint-order:stroke" stroke="rgba(15,23,42,0.68)" stroke-width="1.8"'
+    : (el.fg === '#ffffff' ? ' style="paint-order:stroke" stroke="rgba(15,23,42,0.35)" stroke-width="1.4"' : '')
+  var numStroke = isOrchestrator ? ' style="paint-order:stroke" stroke="rgba(15,23,42,0.58)" stroke-width="1.1"' : ''
+  var hasEffort = Boolean(effort && effort.total > 0 && effort.level > 0)
+  var signalSvg = ''
+  if (hasEffort) {
+    var total = Math.max(1, Math.min(6, Number(effort.total) || 1))
+    var level = Math.max(1, Math.min(total, Number(effort.level) || 1))
+    var barW = total <= 3 ? 4.4 : (total === 4 ? 3.8 : 3.2)
+    var gap = total <= 3 ? 2.4 : (total === 4 ? 1.8 : 1.5)
+    var groupW = total * barW + (total - 1) * gap
+    var startX = 24 - groupW / 2
+    var baseY = 32
+    var minH = 6.5
+    var maxH = 19.5
+    var bars = []
+    for (var i = 0; i < total; i++) {
+      var frac = total === 1 ? 1 : (i / (total - 1))
+      var h = minH + (maxH - minH) * frac
+      var x = startX + i * (barW + gap)
+      var y = baseY - h
+      var lit = i < level
+      var barStroke = (lit && el.fg === '#ffffff') ? ' stroke="rgba(15,23,42,0.28)" stroke-width="0.6"' : ''
+      bars.push(
+        '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1.6" fill="' + el.fg + '" opacity="' + (lit ? '0.96' : '0.26') + '"' + barStroke + '/>'
+      )
+    }
+    signalSvg = '<g class="xj-hairpin-signal" data-level="' + level + '" data-total="' + total + '">' + bars.join('') + '</g>'
+  }
+  var numX = hasEffort ? '46' : '42'
+  var numSize = hasEffort ? '10.5' : '11'
+  var symX = hasEffort ? '69' : '66'
+  var symY = hasEffort ? '30.5' : '30'
+  var symSize = hasEffort ? '21' : '22'
   return (
     '<svg viewBox="0 0 96 44" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
     '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="1" y2="1">' +
@@ -20718,9 +20745,10 @@ function xjRenderHairpinSvg(el) {
     '<rect x="4" y="18" width="88" height="10" rx="5" fill="#94a3b8" opacity="0.76" stroke="#1e293b" stroke-width="1.6"/>' +
     '<path d="M4,18 C4,6 16,3 38,4 L78,7 C89,8 93,14 93,22 C93,30 89,36 78,37 L38,40 C16,41 4,37 4,25 Z" fill="url(#' + gradId + ')" stroke="' + el.stroke + '" stroke-width="2.8" stroke-linejoin="round"/>' +
     '<path d="M16,11.5 C28,9 58,9 77,12.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.58" fill="none"/>' +
+    signalSvg +
     '<g class="xj-hairpin-text">' +
-    '<text x="21" y="18.5" text-anchor="middle" fill="' + el.fg + '" font-size="11" font-weight="800" opacity="0.92" font-family="Google Sans Flex,system-ui,sans-serif">' + el.number + '</text>' +
-    '<text x="54" y="29.5" text-anchor="middle" fill="' + el.fg + '" font-size="22" font-weight="900" font-family="Google Sans Flex,system-ui,sans-serif"' + textStroke + '>' + el.symbol + '</text>' +
+    '<text x="' + numX + '" y="18.5" text-anchor="middle" fill="' + textFill + '" font-size="' + numSize + '" font-weight="800" opacity="0.95" font-family="Google Sans Flex,system-ui,sans-serif"' + numStroke + '>' + el.number + '</text>' +
+    '<text x="' + symX + '" y="' + symY + '" text-anchor="middle" fill="' + textFill + '" font-size="' + symSize + '" font-weight="900" font-family="Google Sans Flex,system-ui,sans-serif"' + textStroke + '>' + el.symbol + '</text>' +
     '</g></svg>'
   )
 }
@@ -20755,18 +20783,40 @@ function xjSyncHairpin() {
     if (target.dataset) target.dataset.phase = resolved.phase || 'idle'
     if (!el) {
       xjHairpinLastElementKey = ''
+      xjHairpinLastRenderKey = ''
+      xjHairpinLastEffort = null
       if (target.classList && target.classList.remove) target.classList.remove('is-visible')
-      if (target.setAttribute) target.setAttribute('data-element', '')
-      if (target.dataset) target.dataset.element = ''
+      if (target.setAttribute) {
+        target.setAttribute('data-element', '')
+        target.setAttribute('data-effort', '')
+      }
+      if (target.dataset) {
+        target.dataset.element = ''
+        target.dataset.effort = ''
+      }
       target.innerHTML = ''
       return
     }
-    if (xjHairpinLastElementKey !== el.key) {
-      xjHairpinLastElementKey = el.key
-      target.innerHTML = xjRenderHairpinSvg(el)
+    var effort = xjResolveThinkingEffort(resolved.rawModel, el.key)
+    var effortSig = effort ? (effort.token + ':' + effort.level + '/' + effort.total) : ''
+    var isOrch = Boolean(resolved.isOrchestrator)
+    var renderKey = el.key + '|' + effortSig + '|' + (isOrch ? 'orch' : 'std')
+    xjHairpinLastElementKey = el.key
+    xjHairpinLastEffort = effort
+    if (xjHairpinLastRenderKey !== renderKey) {
+      xjHairpinLastRenderKey = renderKey
+      target.innerHTML = xjRenderHairpinSvg(el, effort, isOrch)
     }
-    if (target.setAttribute) target.setAttribute('data-element', el.key)
-    if (target.dataset) target.dataset.element = el.key
+    if (target.setAttribute) {
+      target.setAttribute('data-element', el.key)
+      target.setAttribute('data-effort', effortSig)
+      target.setAttribute('data-orchestrator', isOrch ? '1' : '0')
+    }
+    if (target.dataset) {
+      target.dataset.element = el.key
+      target.dataset.effort = effortSig
+      target.dataset.orchestrator = isOrch ? '1' : '0'
+    }
     if (target.classList && target.classList.add) target.classList.add('is-visible')
   } catch (err) {}
 }
@@ -21396,7 +21446,7 @@ function loadAudio() {
 }
 function audioGroupName(id) {
   for (var i = 0; i < audioGroups.length; i++) if (audioGroups[i].id === id) return audioGroups[i].name
-  var map = { '00': '00 默认', '01': '01 轻戳', '02': '02 派单', '03': '03 完成', '04': '04 预警', '05': '05 提示', '06': '06 干饭' }; return map[id] || id
+  var map = { '00': '00 默认', '01': '01 卡林巴', '02': '02 卵石', '03': '03 轻扣', '04': '04 马林巴' }; return map[id] || id
 }
 // 组槽位是否显式留空('' = 该事件静音);null/undefined/预设=视为有声
 function audioGroupSlotEmpty(id, slot) {
@@ -22905,10 +22955,11 @@ function sizeCfgApply(d) {
       try { soundToggle.checked = soundOn } catch (err) {}
     }
     if (d && typeof d.soundSet === 'string' && d.soundSet) {
-      // 支持预设组（00-06）和自定义组 id；loadAudio() 会校验自定义组是否存在
+      // 支持预设组（00-04）和自定义组 id；loadAudio() 会校验自定义组是否存在
+      var soundSetChanged = d.soundSet !== soundSet || (!pressAudio && !releaseAudio)
       soundSet = d.soundSet
       setAudioBtnText(audioGroupName(soundSet))
-      applySoundSet()
+      if (soundSetChanged) applySoundSet()
     }
     if (d && typeof d.usageMode === 'string') {
       usageMode = 'ledger' // 旧 token 配置自动视为用量记录
@@ -23041,7 +23092,6 @@ function pollWaitState() {
         } else {
           if (ev.bubbleOn !== false && typeof showWaitBubble === 'function') showWaitBubble(kind, p)
         }
-        // 不会重渲染）。旧实现只在"新 id"时才调显示，于是一旦出现瞬时不同步（换类型 / 泡泡被别的
         // 场景顶掉 / 某次渲染失败），泡泡就会卡在那个状态再也回不来 —— 这正是真机那次卡死的另一半原因。
         // 现在任何不同步都会在 1 秒内自愈：该换内容就换、该收就收（收在下面 !p 分支）。
         // 门控照旧：该事件的「冒泡提示」关掉就不冒泡（与声音各自独立判）。

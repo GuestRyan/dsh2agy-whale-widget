@@ -5,7 +5,7 @@
       "id": "default",
       "name": "默认",
       "format": "webp",
-      "frames": ["eat", "grin", "wait", "xd"],
+      "frames": ["eat", "grin", "wait", "xd", "think", "chin", "sad"],
       "pinnedAt": 1,
       "createdAt": 0
     },

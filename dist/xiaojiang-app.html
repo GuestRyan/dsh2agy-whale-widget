@@ -3,804 +3,319 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>小江挂件 v1.0.0</title>
+<title>小江挂件 v1.1.0</title>
 <style>
-  :root {
-    color-scheme: dark;
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --x-bg: var(--color-background-primary, #0b0f17);
-    --text: var(--color-text-primary, #e6edf3);
-    --muted: var(--color-text-secondary, #8b95a5);
-    --mood-rim: rgba(255, 255, 255, 0.14);
-    --mood-accent: #60a5fa;
-    --mood-accent-soft: rgba(96, 165, 250, 0.16);
-    --mood-btn-bg: linear-gradient(180deg, #3b82f6, #2563eb);
-    --mood-glow: 0 6px 20px rgba(59, 130, 246, 0.32);
-    --glass-rail: rgba(17, 24, 39, 0.72);
-    --glass-rail-border: rgba(255, 255, 255, 0.10);
-    --glass-rail-shadow: 0 12px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 var(--mood-rim);
-    --glass-card: linear-gradient(180deg, rgba(22, 29, 41, 0.90), rgba(14, 19, 28, 0.93));
-    --glass-card-border: rgba(255, 255, 255, 0.09);
-    --glass-card-shadow: 0 6px 24px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--mood-rim);
-    --input-bg: rgba(12, 16, 24, 0.74);
-    --input-border: rgba(255, 255, 255, 0.10);
-    --pt-font-sans: var(--font-sans, "Google Sans Flex Variable", "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif);
-    --ok: #3fb950;
-    --warn: #f59e0b;
-    --danger: #f85149;
-  }
-  html[data-theme="light"] {
-    color-scheme: light;
-    --x-bg: var(--color-background-primary, #f1f5fb);
-    --text: var(--color-text-primary, #161c26);
-    --muted: var(--color-text-secondary, #61728a);
-    --mood-rim: rgba(255, 255, 255, 0.84);
-    --mood-accent: #2563eb;
-    --mood-accent-soft: rgba(37, 99, 235, 0.12);
-    --glass-rail: rgba(255, 255, 255, 0.84);
-    --glass-rail-border: rgba(15, 23, 42, 0.09);
-    --glass-rail-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), inset 0 1px 0 var(--mood-rim);
-    --glass-card: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(246, 249, 255, 0.88));
-    --glass-card-border: rgba(15, 23, 42, 0.09);
-    --glass-card-shadow: 0 6px 20px rgba(15, 23, 42, 0.07), inset 0 1px 0 var(--mood-rim);
-    --input-bg: rgba(255, 255, 255, 0.88);
-    --input-border: rgba(15, 23, 42, 0.12);
-  }
-  * {
-    box-sizing: border-box;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
-  }
-  *::-webkit-scrollbar { width: 6px; height: 6px; }
-  *::-webkit-scrollbar-track { background: transparent; }
-  *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%;
-    min-height: 540px;
-    overflow: hidden;
-    background: var(--x-bg);
-    color: var(--text);
-    font-family: var(--pt-font-sans);
-    font-synthesis: none;
-    font-size: 13px;
-    line-height: 1.5;
-  }
-  .agy-shell {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100vh;
-    min-height: 540px;
-    position: relative;
-    background: transparent;
-  }
-  .agy-toolbar {
-    position: relative;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 12px 20px;
-    background: var(--glass-rail);
-    border-bottom: 1px solid var(--glass-rail-border);
-    box-shadow: var(--glass-rail-shadow);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    flex: 0 0 auto;
-    flex-wrap: wrap;
-  }
-  .agy-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-  }
-  .agy-title {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    color: var(--text);
-    white-space: nowrap;
-  }
-  .agy-pill {
-    font-size: 12px;
-    color: var(--muted);
-    background: var(--input-bg);
-    border: 1px solid var(--input-border);
-    border-radius: 9999px;
-    padding: 2px 10px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 100%;
-    font-variant-numeric: tabular-nums;
-  }
-  .agy-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .agy-btn {
-    height: 30px;
-    padding: 0 11px;
-    border-radius: 8px;
-    border: 1px solid var(--input-border);
-    background: var(--input-bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 12.5px;
-    font-weight: 500;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
-  }
-  .agy-btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    border-color: var(--mood-accent);
-  }
-  .agy-btn:active:not(:disabled) { transform: scale(0.97); }
-  .agy-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .agy-btn-primary {
-    background: var(--mood-btn-bg);
-    border-color: rgba(96, 165, 250, 0.65);
-    color: #ffffff;
-    box-shadow: var(--mood-glow);
-  }
-  .agy-stage {
-    position: relative;
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: 16px 20px 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .agy-guide {
-    padding: 12px 15px;
-    border-radius: 12px;
-    background: var(--glass-card);
-    border: 1px solid var(--glass-card-border);
-    box-shadow: var(--glass-card-shadow);
-    color: var(--muted);
-    font-size: 12.5px;
-    line-height: 1.55;
-    backdrop-filter: none;
-  }
-  .agy-guide strong { color: var(--text); margin-right: 6px; }
-  .agy-settings-panel {
-    padding: 14px 16px;
-    border-radius: 12px;
-    background: var(--glass-card);
-    border: 1px solid var(--glass-card-border);
-    box-shadow: var(--glass-card-shadow);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    backdrop-filter: none;
-  }
-  .agy-settings-panel[hidden] { display: none; }
-  .agy-settings-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--glass-card-border);
-  }
-  .agy-settings-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
-  .agy-settings-body { display: flex; flex-direction: column; gap: 11px; }
-  .agy-settings-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .agy-settings-label { font-size: 13px; font-weight: 500; color: var(--text); }
-  .agy-settings-hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-  .agy-skin-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .agy-skin-tab {
-    height: 28px;
-    padding: 0 11px;
-    border-radius: 9999px;
-    border: 1px solid var(--input-border);
-    background: var(--input-bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-    transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
-  }
-  .agy-skin-tab.is-active {
-    background: var(--mood-accent-soft);
-    border-color: var(--mood-accent);
-    color: var(--mood-accent);
-    font-weight: 600;
-  }
-  .agy-number {
-    width: 68px;
-    height: 30px;
-    padding: 0 8px;
-    border-radius: 8px;
-    border: 1px solid var(--input-border);
-    background: var(--input-bg);
-    color: var(--text);
-    font-size: 12.5px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-  .agy-scale-wrap { display: inline-flex; align-items: center; gap: 8px; }
-  .agy-scale-val { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
-  .agy-note-card {
-    padding: 12px 15px;
-    border-radius: 12px;
-    background: var(--glass-card);
-    border: 1px solid var(--glass-card-border);
-    box-shadow: var(--glass-card-shadow);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--muted);
-    backdrop-filter: none;
-  }
-  .agy-note-card strong { color: var(--text); font-size: 12.5px; }
-  #root { position: relative; min-height: 220px; flex: 1 1 auto; }
-  .agy-toast {
-    position: fixed;
-    right: 16px;
-    bottom: 16px;
-    z-index: 40;
-    padding: 7px 12px;
-    border-radius: 9px;
-    background: rgba(20, 26, 36, 0.94);
-    color: #e6edf3;
-    border: 1px solid var(--mood-accent);
-    font-size: 12px;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(6px);
-    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
-  }
-  .agy-toast.is-show { opacity: 1; transform: translateY(0); }
-  @media (prefers-reduced-motion: reduce) {
-    .agy-btn, .agy-skin-tab, .agy-toast { transition: none !important; }
-  }
+:root{color-scheme:dark;--ease-out:cubic-bezier(0.23,1,0.32,1);--x-bg:var(--color-background-primary,#0b0f17);--text:var(--color-text-primary,#e6edf3);--muted:var(--color-text-secondary,#8b95a5);--mood-rim:rgba(255,255,255,0.14);--mood-accent:#60a5fa;--mood-accent-soft:rgba(96,165,250,0.16);--mood-btn-bg:linear-gradient(180deg,#3b82f6,#2563eb);--mood-glow:0 6px 20px rgba(59,130,246,0.32);--glass-rail:rgba(17,24,39,0.72);--glass-rail-border:rgba(255,255,255,0.10);--glass-rail-shadow:0 12px 36px rgba(0,0,0,0.52),inset 0 1px 0 var(--mood-rim);--glass-card:linear-gradient(180deg,rgba(22,29,41,0.90),rgba(14,19,28,0.93));--glass-card-border:rgba(255,255,255,0.09);--glass-card-shadow:0 6px 24px rgba(0,0,0,0.38),inset 0 1px 0 var(--mood-rim);--input-bg:rgba(12,16,24,0.74);--input-border:rgba(255,255,255,0.10);--pt-font-sans:var(--font-sans,"Google Sans Flex Variable","Google Sans Flex","Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif);--ok:#3fb950;--warn:#f59e0b;--danger:#f85149}
+html[data-theme="light"]{color-scheme:light;--x-bg:var(--color-background-primary,#f1f5fb);--text:var(--color-text-primary,#161c26);--muted:var(--color-text-secondary,#61728a);--mood-rim:rgba(255,255,255,0.84);--mood-accent:#2563eb;--mood-accent-soft:rgba(37,99,235,0.12);--glass-rail:rgba(255,255,255,0.84);--glass-rail-border:rgba(15,23,42,0.09);--glass-rail-shadow:0 10px 28px rgba(15,23,42,0.08),inset 0 1px 0 var(--mood-rim);--glass-card:linear-gradient(180deg,rgba(255,255,255,0.94),rgba(246,249,255,0.88));--glass-card-border:rgba(15,23,42,0.09);--glass-card-shadow:0 6px 20px rgba(15,23,42,0.07),inset 0 1px 0 var(--mood-rim);--input-bg:rgba(255,255,255,0.88);--input-border:rgba(15,23,42,0.12)}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,0.28) transparent}
+*::-webkit-scrollbar{width:6px;height:6px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:rgba(148,163,184,0.28);border-radius:9999px}
+html,body{margin:0;padding:0;width:100%;height:100%;min-height:540px;overflow:hidden;background:var(--x-bg);color:var(--text);font-family:var(--pt-font-sans);font-synthesis:none;font-size:13px;line-height:1.5}
+.agy-shell{display:flex;flex-direction:column;width:100%;height:100vh;min-height:540px;position:relative;background:transparent}
+.agy-toolbar{position:relative;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 20px;background:var(--glass-rail);border-bottom:1px solid var(--glass-rail-border);box-shadow:var(--glass-rail-shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);flex:0 0 auto;flex-wrap:wrap}
+.agy-brand{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;flex-wrap:wrap}
+.agy-title{font-size:15px;font-weight:600;letter-spacing:-0.015em;color:var(--text);white-space:nowrap}
+@keyframes agySlowBlink{0%,100%{opacity:1}50%{opacity:0.25}}
+.agy-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:9999px;font-size:12px;font-weight:400;line-height:1.35;overflow:hidden;white-space:nowrap;max-width:100%;background:rgba(15,23,42,0.86);color:#f8fafc;border:1px solid rgba(255,255,255,0.14);box-shadow:0 3px 10px rgba(0,0,0,0.24);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;transition:opacity 220ms var(--ease-out),filter 220ms var(--ease-out)}
+.agy-ring{width:18px;height:18px;flex:0 0 auto;display:block}
+.agy-sep{color:rgba(255,255,255,0.34);font-weight:400;flex:0 0 auto}
+.agy-div{width:1px;height:12px;background:rgba(255,255,255,0.22);flex:0 0 auto;margin:0 2px}
+@keyframes agyPillBlurPulse{0%,100%{opacity:0.45;filter:blur(2.4px)}50%{opacity:0.28;filter:blur(3.4px)}}
+.agy-pill.is-refreshing{opacity:0.38;filter:blur(2.8px);animation:agyPillBlurPulse 1.1s var(--ease-out) infinite}
+.agy-pct-green{color:#34d399}
+.agy-pct-blue{color:#60a5fa}
+.agy-pct-yellow{color:#fbbf24}
+.agy-pct-red{color:#f87171}
+.agy-pct-crit{color:#f87171;animation:agySlowBlink 2.2s var(--ease-out) infinite}
+.agy-pct-na{color:#94a3b8}
+.agy-v5h{flex:0 0 auto;font-weight:800}
+.agy-vwk{flex:0 0 auto;font-weight:400}
+.agy-vtok{color:#ffffff;font-weight:450;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.agy-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.agy-switch-wrap{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--text);cursor:pointer;user-select:none}
+.agy-switch{position:relative;display:inline-block;width:38px;height:22px;flex:0 0 auto}
+.agy-switch input{opacity:0;width:0;height:0;position:absolute}
+.agy-switch-track{position:absolute;inset:0;border-radius:9999px;background:rgba(148,163,184,0.28);border:1px solid var(--input-border);transition:background-color 180ms var(--ease-out),border-color 180ms var(--ease-out)}
+.agy-switch-track::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.35);transition:transform 180ms var(--ease-out)}
+.agy-switch input:checked+.agy-switch-track{background:#3b82f6;border-color:rgba(96,165,250,0.8)}
+.agy-switch input:checked+.agy-switch-track::after{transform:translateX(16px)}
+.agy-switch input:disabled+.agy-switch-track{opacity:0.5;cursor:not-allowed}
+.agy-btn{height:30px;padding:0 11px;border-radius:8px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:transform 140ms var(--ease-out),border-color 140ms var(--ease-out),background-color 140ms var(--ease-out)}
+.agy-btn:hover:not(:disabled){transform:translateY(-1px);border-color:var(--mood-accent)}
+.agy-btn:active:not(:disabled){transform:scale(0.97)}
+.agy-btn:disabled{opacity:0.5;cursor:not-allowed}
+.agy-btn-primary{background:var(--mood-btn-bg);border-color:rgba(96,165,250,0.65);color:#fff;box-shadow:var(--mood-glow)}
+.agy-stage{position:relative;flex:1 1 auto;overflow-y:auto;padding:16px 20px 28px;display:grid;grid-template-columns:minmax(340px,1fr) minmax(380px,1.15fr);align-items:start;gap:16px}
+@media (max-width:820px){.agy-stage{grid-template-columns:1fr}}
+.agy-settings-panel{padding:14px 16px;border-radius:12px;background:var(--glass-card);border:1px solid var(--glass-card-border);box-shadow:var(--glass-card-shadow);display:flex;flex-direction:column;gap:12px}
+.agy-settings-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--glass-card-border)}
+.agy-settings-title{font-size:13.5px;font-weight:600;color:var(--text)}
+.agy-settings-body{display:flex;flex-direction:column;gap:11px}
+.agy-settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.agy-settings-label{font-size:13px;font-weight:500;color:var(--text)}
+.agy-settings-hint{font-size:11.5px;color:var(--muted);margin-top:2px}
+.agy-skin-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.agy-skin-tab{height:28px;padding:0 11px;border-radius:9999px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12px;cursor:pointer;transition:border-color 140ms var(--ease-out),background-color 140ms var(--ease-out)}
+.agy-skin-tab.is-active{background:var(--mood-accent-soft);border-color:var(--mood-accent);color:var(--mood-accent);font-weight:600}
+.agy-number{width:68px;height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font-size:12.5px;text-align:center;font-variant-numeric:tabular-nums}
+.agy-scale-wrap{display:inline-flex;align-items:center;gap:8px}
+.agy-scale-val{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}
+.agy-note-card{padding:14px 16px;border-radius:12px;background:var(--glass-card);border:1px solid var(--glass-card-border);box-shadow:var(--glass-card-shadow);display:flex;flex-direction:column;gap:10px;font-size:12px;color:var(--muted)}
+.agy-note-card strong{color:var(--text);font-size:13px}
+.agy-inline-group{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.agy-select{height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:12.5px;cursor:pointer}
+.agy-frame-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.agy-frame-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:520px){.agy-frame-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.agy-frame-card{display:flex;flex-direction:column;gap:6px;padding:10px 11px;border-radius:10px;background:var(--input-bg);border:1px solid var(--input-border)}
+.agy-frame-stage{height:82px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:rgba(148,163,184,0.06);overflow:hidden}
+.agy-frame-img{max-width:74px;max-height:74px;object-fit:contain;user-select:none;transform-origin:center bottom}
+@keyframes agyAnimIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes agyAnimEat{0%,100%{transform:scaleY(1) scaleX(1)}50%{transform:scaleY(0.93) scaleX(1.04)}}
+@keyframes agyAnimWait{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-3deg)}}
+@keyframes agyAnimXd{0%,100%{transform:scaleY(1) scaleX(1)}35%{transform:scaleY(0.88) scaleX(1.06)}70%{transform:scaleY(1.03) scaleX(0.98)}}
+@keyframes agyAnimGrin{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-4px) scale(1.03)}}
+@keyframes agyAnimCat{0%,100%{transform:translateX(0) rotate(0deg)}50%{transform:translateX(2px) rotate(1.5deg)}}
+.agy-frame-img.anim-idle{animation:agyAnimIdle 2.8s var(--ease-out) infinite}
+.agy-frame-img.anim-eat{animation:agyAnimEat 0.65s var(--ease-out) infinite}
+.agy-frame-img.anim-wait{animation:agyAnimWait 1.8s var(--ease-out) infinite}
+.agy-frame-img.anim-xd{animation:agyAnimXd 1.2s cubic-bezier(.34,1.56,.64,1) infinite}
+.agy-frame-img.anim-grin{animation:agyAnimGrin 1.4s var(--ease-out) infinite}
+.agy-frame-img.anim-cat{animation:agyAnimCat 2.0s var(--ease-out) infinite}
+.agy-frame-img.anim-think{animation:agyAnimWait 2.2s var(--ease-out) infinite}
+.agy-frame-img.anim-chin{animation:agyAnimIdle 3.0s var(--ease-out) infinite}
+.agy-frame-img.anim-sad{animation:agyAnimIdle 2.4s var(--ease-out) infinite}
+.agy-frame-meta{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.agy-frame-name{font-size:12.5px;font-weight:600;color:var(--text)}
+.agy-frame-tag{font-size:10.5px;padding:1px 6px;border-radius:9999px;background:var(--mood-accent-soft);color:var(--mood-accent);white-space:nowrap}
+.agy-frame-desc{font-size:11.5px;color:var(--muted);line-height:1.45}
+.agy-toast{position:fixed;right:16px;bottom:16px;z-index:40;padding:7px 12px;border-radius:9px;background:rgba(20,26,36,0.94);color:#e6edf3;border:1px solid var(--mood-accent);font-size:12px;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+.agy-toast.is-show{opacity:1;transform:translateY(0)}
+@media (prefers-reduced-motion:reduce){.agy-btn,.agy-skin-tab,.agy-toast{transition:none!important}}
 </style>
 </head>
 <body>
-  <div class="agy-shell">
-    <header class="agy-toolbar">
-      <div class="agy-brand">
-        <span class="agy-title">小江挂件 v1.0.0</span>
-        <span id="agy-status-pill" class="agy-pill">5小时 --% / 本周 --% / 今日 0词元</span>
-      </div>
-      <div class="agy-actions">
-        <button id="agy-unit-btn" class="agy-btn" type="button">单位：词元</button>
-        <button id="agy-global-btn" class="agy-btn" type="button">全局悬浮：开</button>
-        <button id="agy-refresh-btn" class="agy-btn" type="button">刷新额度</button>
-        <button id="agy-menu-btn" class="agy-btn agy-btn-primary" type="button">设置 / 皮肤</button>
-        <button id="agy-send-btn" class="agy-btn" type="button" style="display:none">发送摘要到对话</button>
-      </div>
-    </header>
-    <main class="agy-stage">
-      <div class="agy-guide">
-        <strong>交互说明</strong>
-        全局悬浮开启时仅在桌面窗口右下角显示 1 个完整小江挂件（含常驻思考泡泡、5 帧自动表情、透明穿透与滚轮穿透）。右键点击挂件或点击挂件右上角 ☰ 菜单，可调整<strong>大小、角色置顶与裁剪导入、泡泡框与内容编辑器、音效与音频裁剪、避让滚动条、吸附与翻转、资源管理</strong>；关闭全局悬浮时，下方舞台会自动载入同款完整挂件供预览与操作。
-      </div>
-      <section id="agy-settings-panel" class="agy-settings-panel" hidden>
-        <div class="agy-settings-head">
-          <span class="agy-settings-title">挂件设置与角色皮肤</span>
-          <button id="agy-settings-close" class="agy-btn" type="button">收起</button>
-        </div>
-        <div class="agy-settings-body">
-          <div class="agy-settings-row">
-            <div>
-              <div class="agy-settings-label">角色皮肤</div>
-              <div id="agy-role-hint" class="agy-settings-hint">全局悬浮挂件与本页状态共用此皮肤选择</div>
-            </div>
-            <div id="agy-role-list" class="agy-skin-tabs" role="group" aria-label="角色皮肤"></div>
-          </div>
-          <div class="agy-settings-row">
-            <div>
-              <div class="agy-settings-label">挂件大小（与右键菜单同步）</div>
-              <div class="agy-settings-hint">范围 0.45× – 2.20×，默认 1.00×</div>
-            </div>
-            <div class="agy-scale-wrap">
-              <input id="agy-scale-input" type="range" min="0.45" max="2.2" step="0.05" value="1" />
-              <span id="agy-scale-val" class="agy-scale-val">1.00×</span>
-            </div>
-          </div>
-          <div class="agy-settings-row">
-            <div>
-              <div class="agy-settings-label">临时切换联动皮肤</div>
-              <div id="agy-linked-skin-note" class="agy-settings-hint">当前皮肤为「默认」且通过原生面板事件总线收到派单活跃时，临时切换为「猫骑江」</div>
-            </div>
-            <button id="agy-linked-skin-btn" class="agy-btn" type="button">已开启</button>
-          </div>
-          <div class="agy-settings-row">
-            <div>
-              <div class="agy-settings-label">Gemini 模型发夹</div>
-              <div class="agy-settings-hint">仅 Gemini 模型生效，按角色原锚点佩戴 96×44 元素符号 BB 发夹（支持 Orchestrator）</div>
-            </div>
-            <button id="agy-hairpin-btn" class="agy-btn" type="button">已开启</button>
-          </div>
-          <div class="agy-settings-row">
-            <div>
-              <div class="agy-settings-label">点击刷新冷却</div>
-              <div class="agy-settings-hint">设为 0 秒可关闭点击强刷冷却</div>
-            </div>
-            <div style="display:inline-flex;align-items:center;gap:6px">
-              <input id="agy-click-cooldown-input" class="agy-number" type="number" min="0" max="300" step="1" value="15" aria-label="点击刷新冷却秒数" />
-              <span style="font-size:12px;color:var(--muted)">秒</span>
-            </div>
-          </div>
-        </div>
-      </section>
-      <div class="agy-note-card">
-        <strong>内置素材说明</strong>
-        <span>皮肤采用 11 张高质量 RGBA WebP（默认 5 帧、yo 5 帧、猫骑江 1 帧）；内置音效库统一编号 00–06（00 默认、01 轻戳、02 派单、03 完成、04 预警、05 提示、06 干饭），支持自定义音频裁剪、音效组与自定义气泡配图上传管理。</span>
-      </div>
-      <div id="root" aria-hidden="true"><div data-composer-input="true"></div></div>
-    </main>
-  </div>
-  <div id="agy-toast" class="agy-toast" role="status"></div>
+<div class="agy-shell">
+<header class="agy-toolbar">
+<div class="agy-brand">
+<span class="agy-title">小江挂件 v1.1.0</span>
+<span id="agy-status-pill" class="agy-pill"><svg class="agy-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="agy-rt5h" cx="10" cy="10" r="8" fill="none" stroke="#64748b" stroke-opacity="0.24" stroke-width="2.2"/><circle class="agy-rf5h" cx="10" cy="10" r="8" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="50.27" stroke-dashoffset="50.27" transform="rotate(-90 10 10)"/><circle class="agy-rtwk" cx="10" cy="10" r="4.6" fill="none" stroke="#64748b" stroke-opacity="0.24" stroke-width="2"/><circle class="agy-rfwk" cx="10" cy="10" r="4.6" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-dasharray="28.90" stroke-dashoffset="28.90" transform="rotate(-90 10 10)"/></svg><span class="agy-v5h agy-pct-na">--%</span><span class="agy-sep">/</span><span class="agy-vwk agy-pct-na">--%</span><span class="agy-div"></span><span class="agy-vtok">0词元</span></span>
+</div>
+<div class="agy-actions">
+<label class="agy-switch-wrap" for="agy-global-switch">
+<span>挂件开关</span>
+<span class="agy-switch">
+<input id="agy-global-switch" type="checkbox" checked aria-label="挂件开关" />
+<span class="agy-switch-track"></span>
+</span>
+</label>
+<button id="agy-refresh-btn" class="agy-btn" type="button">刷新额度</button>
+<button id="agy-send-btn" class="agy-btn" type="button" style="display:none">发送摘要到对话</button>
+</div>
+</header>
+<main class="agy-stage">
+<section id="agy-settings-panel" class="agy-settings-panel">
+<div class="agy-settings-head">
+<span class="agy-settings-title">挂件设置与角色皮肤</span>
+</div>
+<div class="agy-settings-body">
+<div class="agy-settings-row">
+<div>
+<div class="agy-settings-label">角色皮肤</div>
+<div id="agy-role-hint" class="agy-settings-hint" hidden></div>
+</div>
+<div id="agy-role-list" class="agy-skin-tabs" role="group" aria-label="角色皮肤"></div>
+</div>
+<div class="agy-settings-row">
+<div>
+<div class="agy-settings-label">挂件大小</div>
+<div class="agy-settings-hint">50% – 200%</div>
+</div>
+<div class="agy-scale-wrap">
+<input id="agy-scale-input" type="range" min="0.5" max="2" step="0.05" value="1" />
+<span id="agy-scale-val" class="agy-scale-val">100%</span>
+</div>
+</div>
+<div class="agy-settings-row">
+<div class="agy-settings-label">音效开关</div>
+<div class="agy-inline-group">
+<button id="agy-sound-btn" class="agy-btn" type="button">总开关：开</button>
+<button id="agy-press-btn" class="agy-btn" type="button">按压音：开</button>
+</div>
+</div>
+<div class="agy-settings-row">
+<div class="agy-settings-label">音效组与音量</div>
+<div class="agy-inline-group">
+<select id="agy-soundset-select" class="agy-select" aria-label="音效组"></select>
+<button id="agy-sound-preview-btn" class="agy-btn" type="button">试听</button>
+<input id="agy-vol-input" type="range" min="0" max="1" step="0.05" value="1" aria-label="音量" style="width:92px" />
+<span id="agy-vol-val" class="agy-scale-val">100%</span>
+</div>
+</div>
+<div class="agy-settings-row">
+<div class="agy-settings-label">气泡与每轮消耗提示</div>
+<div class="agy-inline-group">
+<button id="agy-bubble-btn" class="agy-btn" type="button">气泡：开</button>
+<button id="agy-turncost-btn" class="agy-btn" type="button">每轮消耗：关</button>
+</div>
+</div>
+<div class="agy-settings-row">
+<div class="agy-settings-label">避让滚动条</div>
+<div class="agy-inline-group">
+<button id="agy-scrollgap-btn" class="agy-btn" type="button">已关闭</button>
+<input id="agy-scrollgap-px" class="agy-number" type="number" min="0" max="80" step="1" value="14" aria-label="避让宽度像素" />
+<span style="font-size:12px;color:var(--muted)">px</span>
+</div>
+</div>
+<div class="agy-settings-row">
+<div class="agy-settings-label">隐藏挂件菜单按钮</div>
+<button id="agy-menuhide-btn" class="agy-btn" type="button">已关闭</button>
+</div>
+<div class="agy-settings-row">
+<div class="agy-settings-label">词元单位</div>
+<button id="agy-unit-panel-btn" class="agy-btn" type="button">词元</button>
+</div>
+<div class="agy-settings-row">
+<div>
+<div class="agy-settings-label">临时切换联动皮肤</div>
+<div id="agy-linked-skin-note" class="agy-settings-hint">仅「默认」皮肤生效</div>
+</div>
+<button id="agy-linked-skin-btn" class="agy-btn" type="button">已开启</button>
+</div>
+<div class="agy-settings-row">
+<div>
+<div class="agy-settings-label">Gemini 模型发夹</div>
+<div class="agy-settings-hint">仅 Gemini 模型生效</div>
+</div>
+<button id="agy-hairpin-btn" class="agy-btn" type="button">已开启</button>
+</div>
+<div class="agy-settings-row">
+<div>
+<div class="agy-settings-label">点击刷新冷却</div>
+<div class="agy-settings-hint">0 – 300 秒（0 = 关闭）</div>
+</div>
+<div style="display:inline-flex;align-items:center;gap:6px">
+<input id="agy-click-cooldown-input" class="agy-number" type="number" min="0" max="300" step="1" value="15" aria-label="点击刷新冷却秒数" />
+<span style="font-size:12px;color:var(--muted)">秒</span>
+</div>
+</div>
+<div class="agy-settings-row">
+<div class="agy-settings-label">高级编辑</div>
+<div id="agy-editor-cmds" class="agy-inline-group">
+<button class="agy-btn" type="button" data-editor-cmd="role-import">导入角色</button>
+<button class="agy-btn" type="button" data-editor-cmd="sound">提示音效</button>
+<button class="agy-btn" type="button" data-editor-cmd="bubble">按压泡泡</button>
+<button class="agy-btn" type="button" data-editor-cmd="snap">吸附与翻转</button>
+<button class="agy-btn" type="button" data-editor-cmd="res">资源管理</button>
+</div>
+</div>
+</div>
+</section>
+<section class="agy-note-card" aria-label="每帧动画实例与出现时机">
+<div class="agy-frame-head">
+<strong>每帧动画实例与出现时机</strong>
+<div id="agy-frame-skin-tabs" class="agy-skin-tabs" role="group" aria-label="动画实例皮肤切换">
+<button type="button" class="agy-skin-tab is-active" data-preview-skin="default">默认</button>
+<button type="button" class="agy-skin-tab" data-preview-skin="yo">yo</button>
+</div>
+</div>
+<div id="agy-frame-grid" class="agy-frame-grid"></div>
+</section>
+</main>
+</div>
+<div id="agy-toast" class="agy-toast" role="status"></div>
 <script>
-(function () {
-  'use strict';
-  var seq = 0;
-  var pending = new Map();
-  var initialized = false;
-  var canSendMessage = false;
-  var state = {
-    globalOverlay: true,
-    linkedSkinAutoSwitch: true,
-    modelHairpin: true,
-    clickRefreshCooldownSec: 15,
-    tokenUnit: 'zh',
-    selectedRole: 'default',
-    roles: [],
-    scale: 1,
-    latestBalance: null,
-    pilotStatus: null,
-    connectedCount: 0,
-  };
-
-  var pillEl = document.getElementById('agy-status-pill');
-  var unitBtn = document.getElementById('agy-unit-btn');
-  var globalBtn = document.getElementById('agy-global-btn');
-  var refreshBtn = document.getElementById('agy-refresh-btn');
-  var menuBtn = document.getElementById('agy-menu-btn');
-  var sendBtn = document.getElementById('agy-send-btn');
-  var settingsPanel = document.getElementById('agy-settings-panel');
-  var settingsCloseBtn = document.getElementById('agy-settings-close');
-  var roleListEl = document.getElementById('agy-role-list');
-  var roleHintEl = document.getElementById('agy-role-hint');
-  var linkedBtn = document.getElementById('agy-linked-skin-btn');
-  var linkedNoteEl = document.getElementById('agy-linked-skin-note');
-  var hairpinBtn = document.getElementById('agy-hairpin-btn');
-  var cooldownInput = document.getElementById('agy-click-cooldown-input');
-  var scaleInput = document.getElementById('agy-scale-input');
-  var scaleValEl = document.getElementById('agy-scale-val');
-  var toastEl = document.getElementById('agy-toast');
-
-  function toast(msg) {
-    if (!toastEl) return;
-    toastEl.textContent = String(msg || '');
-    toastEl.classList.add('is-show');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(function () { toastEl.classList.remove('is-show'); }, 2200);
-  }
-
-  function normCooldown(v) {
-    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return 15;
-    var n = Number(v);
-    return Number.isFinite(n) ? Math.max(0, Math.min(300, Math.round(n))) : 15;
-  }
-
-  function applyTheme(t) {
-    if (t === 'light' || t === 'dark') {
-      document.documentElement.setAttribute('data-theme', t);
-      document.documentElement.style.colorScheme = t;
-    }
-  }
-
-  function postRpc(payload) {
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage(payload, '*');
-    }
-  }
-
-  function rpcRequest(method, params) {
-    return new Promise(function (resolve, reject) {
-      var id = ++seq;
-      var timer = setTimeout(function () {
-        pending.delete(id);
-        reject(new Error('RPC timeout: ' + method));
-      }, 15000);
-      pending.set(id, { resolve: resolve, reject: reject, timer: timer });
-      postRpc({ jsonrpc: '2.0', id: id, method: method, params: params || {} });
-    });
-  }
-
-  function makeResponseFromPayload(payload) {
-    var status = Number(payload && payload.status) || 200;
-    var headers = new Headers((payload && payload.headers) || {});
-    var bytes;
-    if (payload && payload.isBinary) {
-      var bin = atob(payload.bodyBase64 || '');
-      bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-    } else {
-      bytes = new TextEncoder().encode(String((payload && payload.bodyText) || ''));
-    }
-    return new Response(status === 204 || status === 304 ? null : bytes, { status: status, headers: headers });
-  }
-
-  var nativeFetch = window.fetch.bind(window);
-
-  function toBridgeUrl(raw) {
-    var s = String(raw || '');
-    var xIdx = s.indexOf('/xiaojiang/');
-    return xIdx >= 0 ? s.slice(xIdx) : null;
-  }
-
-  async function bridgeFetch(rawUrl, init) {
-    var rel = toBridgeUrl(rawUrl);
-    if (!rel || !(window.parent && window.parent !== window && initialized)) {
-      return nativeFetch(rawUrl, init);
-    }
-    var method = (init && init.method ? String(init.method) : 'GET').toUpperCase();
-    var body = '';
-    if (init && init.body !== undefined && init.body !== null) {
-      body = typeof init.body === 'string' ? init.body : String(init.body);
-    }
-    var res = await rpcRequest('tools/call', {
-      name: 'xiaojiang_http_bridge',
-      arguments: { method: method, url: rel, body: body },
-    });
-    var sc = res && res.structuredContent;
-    if (sc && typeof sc === 'object' && ('status' in sc || 'bodyText' in sc || 'bodyBase64' in sc)) {
-      return makeResponseFromPayload(sc);
-    }
-    var txt = res && res.content && res.content[0] && res.content[0].text;
-    return makeResponseFromPayload({ status: 200, headers: { 'content-type': 'application/json; charset=utf-8' }, isBinary: false, bodyText: txt || '{}' });
-  }
-
-  async function bridgeJson(url, init) {
-    var r = await bridgeFetch(url, init);
-    return r.json().catch(function () { return null; });
-  }
-
-  // Intercept /xiaojiang/* fetches so embedded widget-core.js works inside the sandbox iframe.
-  window.fetch = function (input, init) {
-    var raw = typeof input === 'string' ? input : (input && input.url) || '';
-    if (toBridgeUrl(raw)) return bridgeFetch(raw, init);
-    return nativeFetch(input, init);
-  };
-
-  function paintBalance(bal) {
-    if (!bal) return;
-    state.latestBalance = bal;
-    var q = bal.antigravityQuota;
-    var h5 = q && q.gemini && q.gemini.h5 && q.gemini.h5.remainingPct != null ? Number(q.gemini.h5.remainingPct).toFixed(1) + '%' : '--%';
-    var wk = q && q.gemini && q.gemini.weekly && q.gemini.weekly.remainingPct != null ? Number(q.gemini.weekly.remainingPct).toFixed(1) + '%' : '--%';
-    if (bal.tokenUnit === 'en' || bal.tokenUnit === 'zh') state.tokenUnit = bal.tokenUnit;
-    var tok = bal.todayTokensFormatted || (state.tokenUnit === 'en' ? '0toks' : '0词元');
-    if (pillEl) pillEl.textContent = '5小时 ' + h5 + ' / 本周 ' + wk + ' / 今日 ' + tok;
-    if (unitBtn) unitBtn.textContent = state.tokenUnit === 'en' ? '单位：K/M/B toks' : '单位：词元';
-    if (bal.selectedRole) state.selectedRole = bal.selectedRole;
-    if (bal.pilotDispatch) state.pilotStatus = bal.pilotDispatch;
-    paintPilot();
-  }
-
-  function paintRoles() {
-    if (!roleListEl) return;
-    roleListEl.innerHTML = '';
-    (state.roles || []).forEach(function (r) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'agy-skin-tab' + (r.id === state.selectedRole ? ' is-active' : '');
-      btn.textContent = r.name;
-      btn.onclick = async function () {
-        var res = await bridgeJson('/xiaojiang/role-select.json', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: r.id }),
-        });
-        if (res && res.ok) {
-          state.selectedRole = res.selectedRole || r.id;
-          paintRoles();
-          await syncPilot(true);
-          if (typeof window.__xiaojiangReloadRoles === 'function') window.__xiaojiangReloadRoles();
-          toast('已切换皮肤：' + r.name);
-        }
-      };
-      roleListEl.appendChild(btn);
-    });
-    if (roleHintEl) {
-      roleHintEl.textContent = state.pilotStatus && state.pilotStatus.overrideRoleId === 'cat_ride_jiang'
-        ? '当前正在临时显示联动皮肤「猫骑江」，基础选择仍为「默认」'
-        : '全局悬浮挂件与本页状态共用此皮肤选择';
-    }
-  }
-
-  function paintPilot() {
-    if (linkedBtn) linkedBtn.textContent = state.linkedSkinAutoSwitch ? '已开启' : '已关闭';
-    if (linkedNoteEl) {
-      var ps = state.pilotStatus;
-      if (!state.linkedSkinAutoSwitch) {
-        linkedNoteEl.textContent = '已关闭自动联动，保持你手动选择的皮肤';
-      } else if (ps && ps.active && ps.overrideRoleId === 'cat_ride_jiang') {
-        linkedNoteEl.textContent = '检测到派单任务活跃（' + (ps.activeCount || 1) + ' 路 · ' + (ps.via || 'event-bus') + '），正在临时显示「猫骑江」';
-      } else {
-        linkedNoteEl.textContent = '当前皮肤为「默认」且通过原生面板事件总线收到派单活跃时，自动临时切换为「猫骑江」';
-      }
-    }
-  }
-
-  function paintControls() {
-    if (globalBtn) {
-      globalBtn.textContent = state.globalOverlay
-        ? (state.connectedCount > 0 ? '全局悬浮：开 (' + state.connectedCount + ')' : '全局悬浮：开')
-        : '全局悬浮：关';
-    }
-    if (hairpinBtn) hairpinBtn.textContent = state.modelHairpin ? '已开启' : '已关闭';
-    if (cooldownInput) cooldownInput.value = String(state.clickRefreshCooldownSec);
-    if (scaleInput) scaleInput.value = String(state.scale);
-    if (scaleValEl) scaleValEl.textContent = Number(state.scale).toFixed(2) + '×';
-    if (unitBtn) unitBtn.textContent = state.tokenUnit === 'en' ? '单位：K/M/B toks' : '单位：词元';
-    paintPilot();
-  }
-
-  function disposeLocalWidget() {
-    try {
-      if (typeof window.__xiaojiangOverlay === 'object' && window.__xiaojiangOverlay && typeof window.__xiaojiangOverlay.dispose === 'function') {
-        window.__xiaojiangOverlay.dispose();
-      }
-      if (Array.isArray(window.__xjDisposeHooks)) {
-        window.__xjDisposeHooks.forEach(function (fn) { try { fn(); } catch (_) {} });
-        window.__xjDisposeHooks = [];
-      }
-      if (Array.isArray(window.__xiaojiangBodyNodes)) {
-        window.__xiaojiangBodyNodes.forEach(function (n) { try { n && n.remove(); } catch (_) {} });
-      }
-      document.querySelectorAll('.xj-root,.xj-menu,style[data-xj-style]').forEach(function (el) { el.remove(); });
-      delete window.__xiaojiangWidget;
-      delete window.__xiaojiangRoot;
-      delete window.__xiaojiangInit;
-    } catch (_) {}
-  }
-
-  window.__xiaojiangBootWidget = function () {
-    if (state.globalOverlay || document.querySelector('.xj-root')) return Promise.resolve(false);
-    if (window.__xjWidgetCoreLoading) return window.__xjWidgetCoreLoading;
-    window.__xjWidgetCoreLoading = (async function () {
-      try {
-        var resp = await bridgeFetch('/xiaojiang/widget-core.js');
-        if (!resp || !resp.ok) throw new Error('widget core load failed');
-        var code = await resp.text();
-        if (state.globalOverlay || document.querySelector('.xj-root') || !code.trim()) return false;
-        window.__XJ_MOUNT_ANYWHERE__ = true;
-        window.__XJ_INITIAL_ROLE_ID__ = state.selectedRole;
-        var s = document.createElement('script');
-        s.dataset.xjWidgetCore = 'true';
-        s.textContent = code;
-        (document.head || document.body).appendChild(s);
-        if (s.parentNode) s.parentNode.removeChild(s);
-        if (typeof window.__xiaojiangSyncPilot === 'function') { try { await window.__xiaojiangSyncPilot(); } catch (_) {} }
-        return Boolean(document.querySelector('.xj-root'));
-      } catch (err) {
-        toast('挂件预览加载失败');
-        return false;
-      } finally {
-        window.__xjWidgetCoreLoading = null;
-      }
-    })();
-    return window.__xjWidgetCoreLoading;
-  };
-
-  function syncLocalWidget() {
-    window.__xjGlobalOverlayEnabled = state.globalOverlay;
-    if (state.globalOverlay) disposeLocalWidget();
-    else window.__xiaojiangBootWidget();
-  }
-
-  async function syncPilot() {
-    var d = await bridgeJson('/xiaojiang/pilot-status.json');
-    if (d && d.ok) {
-      state.pilotStatus = d;
-      if (typeof d.linkedSkinAutoSwitch === 'boolean') state.linkedSkinAutoSwitch = d.linkedSkinAutoSwitch;
-      paintPilot();
-      paintRoles();
-    }
-  }
-
-  async function syncConfig() {
-    var d = await bridgeJson('/xiaojiang/agy-config.json');
-    if (d && d.settings) {
-      state.globalOverlay = d.settings.globalOverlay !== false;
-      state.linkedSkinAutoSwitch = d.settings.linkedSkinAutoSwitch !== false;
-      state.modelHairpin = d.settings.modelHairpin !== false;
-      state.clickRefreshCooldownSec = normCooldown(d.settings.clickRefreshCooldownSec);
-      if (d.settings.tokenUnit === 'en' || d.settings.tokenUnit === 'zh') state.tokenUnit = d.settings.tokenUnit;
-    }
-    state.connectedCount = (d && d.overlay && Number(d.overlay.connectedCount)) || 0;
-    paintControls();
-    syncLocalWidget();
-  }
-
-  async function syncAll(refresh) {
-    var qs = refresh ? '?refresh=1' : '';
-    var results = await Promise.all([
-      bridgeJson('/xiaojiang/balance.json' + qs),
-      bridgeJson('/xiaojiang/agy-config.json'),
-      bridgeJson('/xiaojiang/roles.json'),
-      bridgeJson('/xiaojiang/size.json'),
-      bridgeJson('/xiaojiang/pilot-status.json'),
-    ]);
-    if (results[0]) paintBalance(results[0]);
-    if (results[1] && results[1].settings) {
-      var s = results[1].settings;
-      state.globalOverlay = s.globalOverlay !== false;
-      state.linkedSkinAutoSwitch = s.linkedSkinAutoSwitch !== false;
-      state.modelHairpin = s.modelHairpin !== false;
-      state.clickRefreshCooldownSec = normCooldown(s.clickRefreshCooldownSec);
-      if (s.tokenUnit === 'en' || s.tokenUnit === 'zh') state.tokenUnit = s.tokenUnit;
-      state.connectedCount = (results[1].overlay && Number(results[1].overlay.connectedCount)) || 0;
-    }
-    if (results[2] && Array.isArray(results[2].roles)) {
-      state.roles = results[2].roles;
-      if (results[2].selectedRole) state.selectedRole = results[2].selectedRole;
-    }
-    if (results[3] && Number.isFinite(Number(results[3].scale))) {
-      state.scale = Math.max(0.45, Math.min(2.2, Number(results[3].scale)));
-    }
-    if (results[4] && results[4].ok) state.pilotStatus = results[4];
-    paintControls();
-    paintRoles();
-    syncLocalWidget();
-  }
-
-  function hydrate(sc) {
-    if (!sc || typeof sc !== 'object') return;
-    if (sc.balance) paintBalance(sc.balance);
-    if (sc.settings) {
-      state.globalOverlay = sc.settings.globalOverlay !== false;
-      state.linkedSkinAutoSwitch = sc.settings.linkedSkinAutoSwitch !== false;
-      state.modelHairpin = sc.settings.modelHairpin !== false;
-      state.clickRefreshCooldownSec = normCooldown(sc.settings.clickRefreshCooldownSec);
-      if (sc.settings.tokenUnit === 'en' || sc.settings.tokenUnit === 'zh') state.tokenUnit = sc.settings.tokenUnit;
-    }
-    if (sc.overlay) state.connectedCount = Number(sc.overlay.connectedCount) || 0;
-    if (Array.isArray(sc.roles)) state.roles = sc.roles;
-    if (sc.selectedRole) state.selectedRole = sc.selectedRole;
-    if (sc.size && Number.isFinite(Number(sc.size.scale))) state.scale = Math.max(0.45, Math.min(2.2, Number(sc.size.scale)));
-    if (sc.pilotStatus) state.pilotStatus = sc.pilotStatus;
-    paintControls();
-    paintRoles();
-    syncLocalWidget();
-  }
-
-  menuBtn.onclick = function () {
-    var hidden = settingsPanel.hasAttribute('hidden');
-    if (hidden) settingsPanel.removeAttribute('hidden');
-    else settingsPanel.setAttribute('hidden', '');
-  };
-  settingsCloseBtn.onclick = function () { settingsPanel.setAttribute('hidden', ''); };
-  refreshBtn.onclick = async function () {
-    refreshBtn.disabled = true;
-    try { await syncAll(true); toast('已刷新额度'); } finally { refreshBtn.disabled = false; }
-  };
-  unitBtn.onclick = async function () {
-    var next = state.tokenUnit === 'en' ? 'zh' : 'en';
-    await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tokenUnit: next }) });
-    state.tokenUnit = next;
-    await syncAll(false);
-  };
-  globalBtn.onclick = async function () {
-    globalBtn.disabled = true;
-    try {
-      var res = await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ globalOverlay: !state.globalOverlay }) });
-      if (res && res.settings) state.globalOverlay = res.settings.globalOverlay !== false;
-      state.connectedCount = (res && res.overlay && Number(res.overlay.connectedCount)) || 0;
-      paintControls();
-      syncLocalWidget();
-    } finally { globalBtn.disabled = false; }
-  };
-  linkedBtn.onclick = async function () {
-    var next = !state.linkedSkinAutoSwitch;
-    var res = await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ linkedSkinAutoSwitch: next }) });
-    state.linkedSkinAutoSwitch = res && res.settings ? res.settings.linkedSkinAutoSwitch !== false : next;
-    if (!state.linkedSkinAutoSwitch && typeof window.__xiaojiangDisablePilotOverride === 'function') window.__xiaojiangDisablePilotOverride();
-    await syncPilot();
-    paintControls();
-  };
-  hairpinBtn.onclick = async function () {
-    var next = !state.modelHairpin;
-    var res = await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelHairpin: next }) });
-    state.modelHairpin = res && res.settings ? res.settings.modelHairpin !== false : next;
-    if (typeof window.__xiaojiangSetHairpinEnabled === 'function') window.__xiaojiangSetHairpinEnabled(state.modelHairpin);
-    paintControls();
-  };
-  cooldownInput.onchange = async function () {
-    var next = normCooldown(cooldownInput.value);
-    var res = await bridgeJson('/xiaojiang/agy-config.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clickRefreshCooldownSec: next }) });
-    state.clickRefreshCooldownSec = res && res.settings ? normCooldown(res.settings.clickRefreshCooldownSec) : next;
-    if (typeof window.__xiaojiangSetClickCooldown === 'function') window.__xiaojiangSetClickCooldown(state.clickRefreshCooldownSec);
-    paintControls();
-    toast('点击刷新冷却：' + state.clickRefreshCooldownSec + ' 秒');
-  };
-  scaleInput.oninput = function () {
-    scaleValEl.textContent = Number(scaleInput.value).toFixed(2) + '×';
-  };
-  scaleInput.onchange = async function () {
-    var next = Math.max(0.45, Math.min(2.2, Number(scaleInput.value) || 1));
-    await bridgeJson('/xiaojiang/size.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scale: next }) });
-    state.scale = next;
-    paintControls();
-    toast('已保存大小：' + next.toFixed(2) + '×');
-  };
-  sendBtn.onclick = async function () {
-    if (!canSendMessage) return;
-    var text = pillEl ? pillEl.textContent : '小江挂件状态';
-    try {
-      await rpcRequest('ui/message', { role: 'user', content: [{ type: 'text', text: '小江挂件额度摘要：' + text }] });
-      toast('已发送摘要到对话');
-    } catch (_) { toast('发送失败'); }
-  };
-
-  window.addEventListener('message', function (ev) {
-    var msg = ev.data;
-    if (!msg || typeof msg !== 'object') return;
-    if (msg.id !== undefined && pending.has(msg.id)) {
-      var entry = pending.get(msg.id);
-      pending.delete(msg.id);
-      clearTimeout(entry.timer);
-      if (msg.error) entry.reject(new Error(msg.error.message || 'RPC error'));
-      else entry.resolve(msg.result);
-      return;
-    }
-    if (msg.method === 'ui/notifications/host-context-changed' && msg.params && msg.params.theme) {
-      applyTheme(msg.params.theme);
-      return;
-    }
-    if (msg.method === 'ui/notifications/tool-result' && msg.params && msg.params.structuredContent) {
-      hydrate(msg.params.structuredContent);
-    }
-  });
-
-  async function boot() {
-    if (window.parent && window.parent !== window) {
-      try {
-        var initRes = await rpcRequest('ui/initialize', {
-          protocolVersion: '2026-01-26',
-          appInfo: { name: '小江挂件', version: '1.0.0' },
-          appCapabilities: {},
-        });
-        initialized = true;
-        if (initRes && initRes.hostContext && initRes.hostContext.theme) applyTheme(initRes.hostContext.theme);
-        if (initRes && initRes.hostCapabilities && initRes.hostCapabilities.message) {
-          canSendMessage = true;
-          sendBtn.style.display = '';
-        }
-        postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
-        await syncAll(false);
-        setInterval(function () { syncPilot(); syncConfig(); }, 30000);
-        return;
-      } catch (_) {}
-    }
-    await syncAll(false);
-    setInterval(function () { syncPilot(); syncConfig(); }, 30000);
-  }
-  boot();
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+var seq=0,pending=new Map(),initialized=false,canSendMessage=false;
+var state={globalOverlay:true,linkedSkinAutoSwitch:true,modelHairpin:true,clickRefreshCooldownSec:15,tokenUnit:'zh',selectedRole:'default',roles:[],scale:1,sound:true,pressOn:true,vol:1,soundSet:'00',bubbleOn:true,turnCostOn:false,scrollGapOn:false,scrollGapPx:14,menuBtnHide:false,audioGroups:[{id:'00',name:'00 默认'},{id:'01',name:'01 卡林巴'},{id:'02',name:'02 卵石'},{id:'03',name:'03 轻扣'},{id:'04',name:'04 马林巴'}],previewSkin:'default',stateVersion:0,latestBalance:null,pilotStatus:null,connectedCount:0};
+var pillEl=$('agy-status-pill'),unitPanelBtn=$('agy-unit-panel-btn'),globalSwitch=$('agy-global-switch'),refreshBtn=$('agy-refresh-btn'),sendBtn=$('agy-send-btn'),roleListEl=$('agy-role-list'),roleHintEl=$('agy-role-hint'),soundBtn=$('agy-sound-btn'),pressBtn=$('agy-press-btn'),soundSetSelect=$('agy-soundset-select'),soundPreviewBtn=$('agy-sound-preview-btn'),volInput=$('agy-vol-input'),volValEl=$('agy-vol-val'),bubbleBtn=$('agy-bubble-btn'),turnCostBtn=$('agy-turncost-btn'),scrollGapBtn=$('agy-scrollgap-btn'),scrollGapPxInput=$('agy-scrollgap-px'),menuHideBtn=$('agy-menuhide-btn'),linkedBtn=$('agy-linked-skin-btn'),linkedNoteEl=$('agy-linked-skin-note'),hairpinBtn=$('agy-hairpin-btn'),cooldownInput=$('agy-click-cooldown-input'),scaleInput=$('agy-scale-input'),scaleValEl=$('agy-scale-val'),frameSkinTabsEl=$('agy-frame-skin-tabs'),frameGridEl=$('agy-frame-grid'),toastEl=$('agy-toast');
+function toast(msg){if(!toastEl)return;toastEl.textContent=String(msg||'');toastEl.classList.add('is-show');clearTimeout(toast._t);toast._t=setTimeout(function(){toastEl.classList.remove('is-show');},2200);}
+function normCooldown(v){if(v===null||v===undefined||v===''||typeof v==='boolean')return 15;var n=Number(v);return Number.isFinite(n)?Math.max(0,Math.min(300,Math.round(n))):15;}
+function applyTheme(t){if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}}
+function postRpc(p){if(window.parent&&window.parent!==window)window.parent.postMessage(p,'*');}
+function rpcRequest(method,params){return new Promise(function(resolve,reject){var id=++seq,timer=setTimeout(function(){pending.delete(id);reject(new Error('RPC timeout: '+method));},15000);pending.set(id,{resolve:resolve,reject:reject,timer:timer});postRpc({jsonrpc:'2.0',id:id,method:method,params:params||{}});});}
+function makeResponseFromPayload(p){var st=Number(p&&p.status)||200,hd=new Headers((p&&p.headers)||{}),b;if(p&&p.isBinary){var bin=atob(p.bodyBase64||'');b=new Uint8Array(bin.length);for(var i=0;i<bin.length;i+=1)b[i]=bin.charCodeAt(i);}else{b=new TextEncoder().encode(String((p&&p.bodyText)||''));}return new Response(st===204||st===304?null:b,{status:st,headers:hd});}
+var nativeFetch=window.fetch.bind(window);
+function toBridgeUrl(raw){var s=String(raw||''),i=s.indexOf('/xiaojiang/');return i>=0?s.slice(i):null;}
+async function bridgeFetch(rawUrl,init){var rel=toBridgeUrl(rawUrl);if(!rel||!(window.parent&&window.parent!==window&&initialized))return nativeFetch(rawUrl,init);var method=(init&&init.method?String(init.method):'GET').toUpperCase(),body='';if(init&&init.body!==undefined&&init.body!==null)body=typeof init.body==='string'?init.body:String(init.body);var res=await rpcRequest('tools/call',{name:'xiaojiang_http_bridge',arguments:{method:method,url:rel,body:body}});var sc=res&&res.structuredContent;if(sc&&typeof sc==='object'&&('status' in sc||'bodyText' in sc||'bodyBase64' in sc))return makeResponseFromPayload(sc);var txt=res&&res.content&&res.content[0]&&res.content[0].text;return makeResponseFromPayload({status:200,headers:{'content-type':'application/json; charset=utf-8'},isBinary:false,bodyText:txt||'{}'});}
+async function bridgeJson(url,init){var r=await bridgeFetch(url,init);return r.json().catch(function(){return null;});}
+function sendJson(method,url,obj){return bridgeJson(url,{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});}
+window.fetch=function(input,init){var raw=typeof input==='string'?input:(input&&input.url)||'';return toBridgeUrl(raw)?bridgeFetch(raw,init):nativeFetch(input,init);};
+function quotaColor(p){if(typeof p!=='number'||!Number.isFinite(p))return'#94a3b8';return p>75?'#34d399':p>50?'#60a5fa':p>25?'#fbbf24':'#f87171';}
+function quotaPctClass(p){if(typeof p!=='number'||!Number.isFinite(p))return'agy-pct-na';return p>75?'agy-pct-green':p>50?'agy-pct-blue':p>25?'agy-pct-yellow':p>5?'agy-pct-red':'agy-pct-crit';}
+function paintBalance(bal){if(!bal)return;state.latestBalance=bal;var q=bal.antigravityQuota,h5Num=q&&q.gemini&&q.gemini.h5&&q.gemini.h5.remainingPct!=null?Number(q.gemini.h5.remainingPct):null,wkNum=q&&q.gemini&&q.gemini.weekly&&q.gemini.weekly.remainingPct!=null?Number(q.gemini.weekly.remainingPct):null,h5=h5Num!=null&&Number.isFinite(h5Num)?(h5Num.toFixed(1).replace(/\.0$/,'')+'%'):'--%',wk=wkNum!=null&&Number.isFinite(wkNum)?(wkNum.toFixed(1).replace(/\.0$/,'')+'%'):'--%';if(bal.tokenUnit==='en'||bal.tokenUnit==='zh')state.tokenUnit=bal.tokenUnit;var tok=bal.todayTokensFormatted||(state.tokenUnit==='en'?'0toks':'0词元');if(pillEl){var v5=pillEl.querySelector('.agy-v5h'),vw=pillEl.querySelector('.agy-vwk'),vt=pillEl.querySelector('.agy-vtok');if(v5&&vw&&vt){v5.textContent=h5;v5.className='agy-v5h '+quotaPctClass(h5Num);vw.textContent=wk;vw.className='agy-vwk '+quotaPctClass(wkNum);vt.textContent=tok;}var c5=quotaColor(h5Num),cw=quotaColor(wkNum),p5=h5Num!=null&&Number.isFinite(h5Num)?Math.max(0,Math.min(100,h5Num)):0,pw=wkNum!=null&&Number.isFinite(wkNum)?Math.max(0,Math.min(100,wkNum)):0,rf5=pillEl.querySelector('.agy-rf5h'),rt5=pillEl.querySelector('.agy-rt5h'),rfw=pillEl.querySelector('.agy-rfwk'),rtw=pillEl.querySelector('.agy-rtwk');if(rf5&&rt5){rt5.setAttribute('stroke',c5);rf5.setAttribute('stroke',c5);rf5.setAttribute('stroke-dashoffset',(50.265*(1-p5/100)).toFixed(2));}if(rfw&&rtw){rtw.setAttribute('stroke',cw);rfw.setAttribute('stroke',cw);rfw.setAttribute('stroke-dashoffset',(28.903*(1-pw/100)).toFixed(2));}pillEl.title='5小时额度: '+h5+'\n本周额度: '+wk+'\n今日已用: '+tok;}if(unitPanelBtn)unitPanelBtn.textContent=state.tokenUnit==='en'?'K/M/B toks':'词元';if(bal.selectedRole)state.selectedRole=bal.selectedRole;if(bal.pilotDispatch)state.pilotStatus=bal.pilotDispatch;paintPilot();}
+function paintRoles(){if(!roleListEl)return;roleListEl.innerHTML='';(state.roles||[]).forEach(function(r){var b=document.createElement('button');b.type='button';b.className='agy-skin-tab'+(r.id===state.selectedRole?' is-active':'');b.textContent=r.name;b.onclick=async function(){var res=await sendJson('POST','/xiaojiang/role-select.json',{id:r.id});if(res&&res.ok){state.selectedRole=res.selectedRole||r.id;paintRoles();await syncPilot(true);if(typeof window.__xiaojiangReloadRoles==='function')window.__xiaojiangReloadRoles();}};roleListEl.appendChild(b);});if(roleHintEl){var isCat=Boolean(state.pilotStatus&&state.pilotStatus.overrideRoleId==='cat_ride_jiang');roleHintEl.hidden=!isCat;roleHintEl.textContent=isCat?'当前正在临时显示联动皮肤「猫骑江」':'';}}
+function paintPilot(){if(linkedBtn)linkedBtn.textContent=state.linkedSkinAutoSwitch?'已开启':'已关闭';if(linkedNoteEl){var ps=state.pilotStatus;linkedNoteEl.textContent=state.linkedSkinAutoSwitch&&ps&&ps.active&&ps.overrideRoleId==='cat_ride_jiang'?'派单活跃（'+(ps.activeCount||1)+' 路），临时显示「猫骑江」':'仅「默认」皮肤生效';}}
+function paintAudioGroups(){if(!soundSetSelect)return;soundSetSelect.innerHTML='';(state.audioGroups||[]).forEach(function(g){var o=document.createElement('option');o.value=g.id;o.textContent=g.name||g.id;soundSetSelect.appendChild(o);});soundSetSelect.value=state.soundSet||'00';}
+function applySizePayload(sz){if(!sz||typeof sz!=='object')return;if(Number.isFinite(Number(sz.scale)))state.scale=Math.max(0.5,Math.min(2,Number(sz.scale)));if(typeof sz.sound==='boolean')state.sound=sz.sound;if(typeof sz.pressOn==='boolean')state.pressOn=sz.pressOn;if(Number.isFinite(Number(sz.vol)))state.vol=Math.max(0,Math.min(1,Number(sz.vol)));if(typeof sz.soundSet==='string'&&sz.soundSet)state.soundSet=sz.soundSet;if(typeof sz.bubbleOn==='boolean')state.bubbleOn=sz.bubbleOn;if(typeof sz.turnCostOn==='boolean')state.turnCostOn=sz.turnCostOn;if(typeof sz.scrollGapOn==='boolean')state.scrollGapOn=sz.scrollGapOn;if(Number.isFinite(Number(sz.scrollGapPx)))state.scrollGapPx=Math.max(0,Math.min(80,Math.round(Number(sz.scrollGapPx))));if(typeof sz.menuBtnHide==='boolean')state.menuBtnHide=sz.menuBtnHide;}
+async function saveSizePatch(patch){var payload=Object.assign({scale:state.scale,sound:state.sound,pressOn:state.pressOn,vol:state.vol,soundSet:state.soundSet,bubbleOn:state.bubbleOn,turnCostOn:state.turnCostOn,scrollGapOn:state.scrollGapOn,scrollGapPx:state.scrollGapPx,menuBtnHide:state.menuBtnHide},patch||{});var res=await sendJson('PUT','/xiaojiang/size.json',payload);applySizePayload(res&&res.ok?res:payload);paintControls();if(typeof window.__xiaojiangResyncAll==='function')window.__xiaojiangResyncAll(true);return res;}
+async function playSlotAudio(slot,setId){try{var resp=await bridgeFetch('/xiaojiang/sound/'+slot+'.mp3?set='+encodeURIComponent(setId||state.soundSet||'00'));if(!resp||resp.status===204||!resp.ok)return;var blob=await resp.blob(),url=URL.createObjectURL(blob),a=new Audio(url);a.volume=Math.max(0,Math.min(1,Number(state.vol)));a.onended=a.onerror=function(){URL.revokeObjectURL(url);};await a.play().catch(function(){URL.revokeObjectURL(url);});}catch(_){}}
+function playSoundPreview(setId){if(!state.sound){toast('音效总开关已关闭');return;}var sid=setId||state.soundSet||'00';playSlotAudio('press',sid);setTimeout(function(){playSlotAudio('release',sid);},135);}
+var FRAME_SPECS_DEFAULT=[
+{ key: 'idle', name: '待机', tag: '常态 / 空闲', anim: 'anim-idle', desc: '未在运行、无报错、无后台子代理且非完成后开心态时的默认姿态。' },
+{ key: 'think', name: '思考', tag: 'Plan 规划', anim: 'anim-think', desc: '上游检测到处于 Plan 阶段（enter_plan_mode 未退出或 Orchestrator 规划期）且运行中时显示。' },
+{ key: 'eat', name: '干饭', tag: 'Work 执行', anim: 'anim-eat', desc: '上游检测到处于 Work 执行阶段运行中（DOM 停止按钮辅助检测）时显示。' },
+{ key: 'wait', name: '等待', tag: '待用户确认', anim: 'anim-wait', desc: '上游检测到未闭合的 ask_question 或等待审批状态（权限卡片 DOM 辅助检测）时显示。' },
+{ key: 'chin', name: '托腮', tag: '后台 / 子代理', anim: 'anim-chin', desc: '主任务已结束，但上游检测到仍有后台任务或子代理在运行时显示。' },
+{ key: 'grin', name: '开心', tag: '完成 / 连戳', anim: 'anim-grin', desc: '任务正常完成后持续保持，直到下个任务开始或点击挂件后恢复（1.5 秒内连戳 3 次也会闪现 2.5 秒）。' },
+{ key: 'sad', name: '伤心', tag: '运行出错', anim: 'anim-sad', desc: '上游检测到报错（ERROR_MESSAGE / ERROR 状态）时持续显示，直到错误解除后恢复。' },
+{ key: 'xd', name: '轻戳', tag: '单击 / 双击', anim: 'anim-xd', desc: '轻戳小江挂件时闪现 1.2 秒并伴随按压回弹与双段音效，同时解除完成后的持续开心态。' },
+{ key: 'cat_ride_jiang', name: '猫骑江', tag: '派单联动', anim: 'anim-cat', fixedRole: 'cat_ride_jiang', desc: '基础皮肤为「默认」且开启联动时，收到原生面板子代理派单活跃事件自动临时切换，结束后恢复。' }
+];
+var FRAME_SPECS_YO=[
+{ key: 'idle', name: '待机', tag: '常态 / 空闲', anim: 'anim-idle', desc: '未在生成回复或等待确认时的默认姿态。' },
+{ key: 'eat', name: '干饭', tag: 'AI 生成中', anim: 'anim-eat', desc: '检测到 AI 正在执行回复（上游运行态或停止按钮）时自动切换。' },
+{ key: 'wait', name: '等待', tag: '待用户确认', anim: 'anim-wait', desc: '出现提问或权限审批确认时触发（优先级高于干饭）。' },
+{ key: 'xd', name: '轻戳', tag: '单击 / 双击', anim: 'anim-xd', desc: '轻戳小江挂件时闪现 1.2 秒，并伴随按压回弹与双段反馈音。' },
+{ key: 'grin', name: '开心', tag: '连戳 / 完成', anim: 'anim-grin', desc: '1.5 秒内连戳 3 次闪现 2.5 秒；AI 完成回复（干饭→待机）时自动开心 3.5 秒。' },
+{ key: 'cat_ride_jiang', name: '猫骑江', tag: '派单联动', anim: 'anim-cat', fixedRole: 'cat_ride_jiang', desc: '基础皮肤为「默认」且开启联动时，收到原生面板子代理派单活跃事件自动临时切换，结束后恢复。' }
+];
+var frameBlobUrls=[],frameRenderSeq=0;
+async function renderFrameShowcase(){if(!frameGridEl)return;var mySeq=++frameRenderSeq;frameBlobUrls.forEach(function(u){try{URL.revokeObjectURL(u);}catch(_){}});frameBlobUrls=[];frameGridEl.innerHTML='';var skinId=state.previewSkin==='yo'?'yo':'default';if(frameSkinTabsEl)frameSkinTabsEl.querySelectorAll('[data-preview-skin]').forEach(function(b){b.classList.toggle('is-active',b.getAttribute('data-preview-skin')===skinId);});var imgs=[],specs=skinId==='yo'?FRAME_SPECS_YO:FRAME_SPECS_DEFAULT;specs.forEach(function(spec){var card=document.createElement('div');card.className='agy-frame-card';var stage=document.createElement('div');stage.className='agy-frame-stage';var img=document.createElement('img');img.className='agy-frame-img '+spec.anim;img.alt=spec.name;stage.appendChild(img);var meta=document.createElement('div');meta.className='agy-frame-meta';var n=document.createElement('span');n.className='agy-frame-name';n.textContent=spec.name;var t=document.createElement('span');t.className='agy-frame-tag';t.textContent=spec.tag;meta.appendChild(n);meta.appendChild(t);var d=document.createElement('div');d.className='agy-frame-desc';d.textContent=spec.desc;card.appendChild(stage);card.appendChild(meta);card.appendChild(d);frameGridEl.appendChild(card);var url=spec.fixedRole?'/xiaojiang/role-image.webp?id='+encodeURIComponent(spec.fixedRole):'/xiaojiang/role-image.webp?id='+encodeURIComponent(skinId)+(spec.key==='idle'?'':'&frame='+encodeURIComponent(spec.key));imgs.push({img:img,url:url});});await Promise.all(imgs.map(async function(it){try{var r=await bridgeFetch(it.url);if(!r||!r.ok||mySeq!==frameRenderSeq)return;var blob=await r.blob();if(mySeq!==frameRenderSeq)return;var u=URL.createObjectURL(blob);frameBlobUrls.push(u);it.img.src=u;}catch(_){}}));}
+var draggingRangeEl=null;
+function bindRangeDrag(el){if(!el)return;el.addEventListener('pointerdown',function(){draggingRangeEl=el;});['pointerup','pointercancel','blur'].forEach(function(ev){el.addEventListener(ev,function(){if(draggingRangeEl===el)draggingRangeEl=null;});});}
+bindRangeDrag(scaleInput);bindRangeDrag(volInput);
+window.addEventListener('pointerup',function(){draggingRangeEl=null;});
+function paintControls(){if(globalSwitch)globalSwitch.checked=Boolean(state.globalOverlay);if(soundBtn)soundBtn.textContent=state.sound?'总开关：开':'总开关：关';if(pressBtn)pressBtn.textContent=state.pressOn?'按压音：开':'按压音：关';if(volInput&&draggingRangeEl!==volInput)volInput.value=String(state.vol);if(volValEl&&draggingRangeEl!==volInput)volValEl.textContent=Math.round(Number(state.vol)*100)+'%';paintAudioGroups();if(bubbleBtn)bubbleBtn.textContent=state.bubbleOn?'气泡：开':'气泡：关';if(turnCostBtn)turnCostBtn.textContent=state.turnCostOn?'每轮消耗：开':'每轮消耗：关';if(scrollGapBtn)scrollGapBtn.textContent=state.scrollGapOn?'已开启':'已关闭';if(scrollGapPxInput){if(document.activeElement!==scrollGapPxInput)scrollGapPxInput.value=String(state.scrollGapPx);scrollGapPxInput.disabled=!state.scrollGapOn;}if(menuHideBtn)menuHideBtn.textContent=state.menuBtnHide?'已开启':'已关闭';if(hairpinBtn)hairpinBtn.textContent=state.modelHairpin?'已开启':'已关闭';if(cooldownInput&&document.activeElement!==cooldownInput)cooldownInput.value=String(state.clickRefreshCooldownSec);if(scaleInput&&draggingRangeEl!==scaleInput)scaleInput.value=String(state.scale);if(scaleValEl&&draggingRangeEl!==scaleInput)scaleValEl.textContent=Math.round(Number(state.scale)*100)+'%';if(unitPanelBtn)unitPanelBtn.textContent=state.tokenUnit==='en'?'K/M/B toks':'词元';paintPilot();}
+function applyConfigPayload(s,ov){if(s&&typeof s==='object'){state.globalOverlay=s.globalOverlay!==false;state.linkedSkinAutoSwitch=s.linkedSkinAutoSwitch!==false;state.modelHairpin=s.modelHairpin!==false;state.clickRefreshCooldownSec=normCooldown(s.clickRefreshCooldownSec);if(s.tokenUnit==='en'||s.tokenUnit==='zh')state.tokenUnit=s.tokenUnit;}if(ov&&typeof ov==='object')state.connectedCount=Number(ov.connectedCount)||0;}
+async function syncPilot(){var d=await bridgeJson('/xiaojiang/pilot-status.json');if(d&&d.ok){state.pilotStatus=d;if(typeof d.linkedSkinAutoSwitch==='boolean')state.linkedSkinAutoSwitch=d.linkedSkinAutoSwitch;paintPilot();paintRoles();}}
+async function syncSettingsFast(){var r=await Promise.all([bridgeJson('/xiaojiang/agy-config.json'),bridgeJson('/xiaojiang/size.json'),bridgeJson('/xiaojiang/roles.json'),bridgeJson('/xiaojiang/pilot-status.json'),bridgeJson('/xiaojiang/audio.json')]);if(r[0])applyConfigPayload(r[0].settings,r[0].overlay);if(r[1])applySizePayload(r[1]);if(r[2]&&Array.isArray(r[2].roles)){state.roles=r[2].roles;if(r[2].selectedRole)state.selectedRole=r[2].selectedRole;}if(r[3]&&r[3].ok)state.pilotStatus=r[3];if(r[4]&&Array.isArray(r[4].groups)&&r[4].groups.length)state.audioGroups=r[4].groups;paintControls();paintRoles();window.__xjGlobalOverlayEnabled=state.globalOverlay;}
+async function syncAll(refresh){var r=await Promise.all([bridgeJson('/xiaojiang/balance.json'+(refresh?'?refresh=1':'')),syncSettingsFast()]);if(r[0])paintBalance(r[0]);if(!frameGridEl||!frameGridEl.childElementCount)renderFrameShowcase();}
+function hydrate(sc){if(!sc||typeof sc!=='object')return;if(sc.balance)paintBalance(sc.balance);applyConfigPayload(sc.settings,sc.overlay);if(Array.isArray(sc.roles))state.roles=sc.roles;if(sc.selectedRole)state.selectedRole=sc.selectedRole;if(sc.size)applySizePayload(sc.size);if(sc.pilotStatus)state.pilotStatus=sc.pilotStatus;paintControls();paintRoles();window.__xjGlobalOverlayEnabled=state.globalOverlay;}
+refreshBtn.onclick=async function(){refreshBtn.disabled=true;if(pillEl)pillEl.classList.add('is-refreshing');try{await syncAll(true);toast('已刷新额度');}finally{if(pillEl)pillEl.classList.remove('is-refreshing');refreshBtn.disabled=false;}};
+async function toggleTokenUnit(){var next=state.tokenUnit==='en'?'zh':'en';await sendJson('PUT','/xiaojiang/agy-config.json',{tokenUnit:next});state.tokenUnit=next;await syncAll(false);}
+if(unitPanelBtn)unitPanelBtn.onclick=toggleTokenUnit;
+if(soundBtn)soundBtn.onclick=function(){saveSizePatch({sound:!state.sound});};
+if(pressBtn)pressBtn.onclick=function(){saveSizePatch({pressOn:!state.pressOn});};
+if(soundSetSelect)soundSetSelect.onchange=async function(){var next=soundSetSelect.value||'00';await saveSizePatch({soundSet:next});playSoundPreview(next);};
+if(soundPreviewBtn)soundPreviewBtn.onclick=function(){playSoundPreview(state.soundSet);};
+if(volInput){volInput.oninput=function(){if(volValEl)volValEl.textContent=Math.round(Number(volInput.value)*100)+'%';};volInput.onchange=function(){saveSizePatch({vol:Math.max(0,Math.min(1,Number(volInput.value)))});};}
+if(bubbleBtn)bubbleBtn.onclick=function(){saveSizePatch({bubbleOn:!state.bubbleOn});};
+if(turnCostBtn)turnCostBtn.onclick=function(){saveSizePatch({turnCostOn:!state.turnCostOn});};
+if(scrollGapBtn)scrollGapBtn.onclick=function(){saveSizePatch({scrollGapOn:!state.scrollGapOn});};
+if(scrollGapPxInput)scrollGapPxInput.onchange=function(){saveSizePatch({scrollGapPx:Math.max(0,Math.min(80,Math.round(Number(scrollGapPxInput.value)||0)))});};
+if(menuHideBtn)menuHideBtn.onclick=function(){saveSizePatch({menuBtnHide:!state.menuBtnHide});};
+if(frameSkinTabsEl)frameSkinTabsEl.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('[data-preview-skin]'):null;if(!b)return;state.previewSkin=b.getAttribute('data-preview-skin')==='yo'?'yo':'default';renderFrameShowcase();});
+if(globalSwitch)globalSwitch.onchange=async function(){var next=Boolean(globalSwitch.checked);globalSwitch.disabled=true;try{var res=await sendJson('PUT','/xiaojiang/agy-config.json',{globalOverlay:next});state.globalOverlay=res&&res.settings?res.settings.globalOverlay!==false:next;state.connectedCount=(res&&res.overlay&&Number(res.overlay.connectedCount))||0;paintControls();window.__xjGlobalOverlayEnabled=state.globalOverlay;}finally{globalSwitch.disabled=false;}};
+linkedBtn.onclick=async function(){var next=!state.linkedSkinAutoSwitch,res=await sendJson('PUT','/xiaojiang/agy-config.json',{linkedSkinAutoSwitch:next});state.linkedSkinAutoSwitch=res&&res.settings?res.settings.linkedSkinAutoSwitch!==false:next;if(!state.linkedSkinAutoSwitch&&typeof window.__xiaojiangDisablePilotOverride==='function')window.__xiaojiangDisablePilotOverride();await syncPilot();paintControls();};
+hairpinBtn.onclick=async function(){var next=!state.modelHairpin,res=await sendJson('PUT','/xiaojiang/agy-config.json',{modelHairpin:next});state.modelHairpin=res&&res.settings?res.settings.modelHairpin!==false:next;if(typeof window.__xiaojiangSetHairpinEnabled==='function')window.__xiaojiangSetHairpinEnabled(state.modelHairpin);paintControls();};
+cooldownInput.onchange=async function(){var next=normCooldown(cooldownInput.value),res=await sendJson('PUT','/xiaojiang/agy-config.json',{clickRefreshCooldownSec:next});state.clickRefreshCooldownSec=res&&res.settings?normCooldown(res.settings.clickRefreshCooldownSec):next;if(typeof window.__xiaojiangSetClickCooldown==='function')window.__xiaojiangSetClickCooldown(state.clickRefreshCooldownSec);paintControls();};
+var liveScaleTimer=null;
+function clampScale(v){return Math.round(Math.max(0.5,Math.min(2,Number(v)||1))*20)/20;}
+scaleInput.oninput=function(){scaleValEl.textContent=Math.round(clampScale(scaleInput.value)*100)+'%';if(!liveScaleTimer)liveScaleTimer=setTimeout(function(){liveScaleTimer=null;saveSizePatch({scale:clampScale(scaleInput.value)});},60);};
+scaleInput.onchange=function(){draggingRangeEl=null;if(liveScaleTimer){clearTimeout(liveScaleTimer);liveScaleTimer=null;}saveSizePatch({scale:clampScale(scaleInput.value)});};
+var editorCmdsEl=$('agy-editor-cmds');
+if(editorCmdsEl)editorCmdsEl.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('[data-editor-cmd]'):null,k=b&&b.getAttribute('data-editor-cmd');if(k)sendJson('POST','/xiaojiang/ui-command.json',{kind:k});});
+sendBtn.onclick=async function(){if(!canSendMessage)return;var text=pillEl?pillEl.textContent:'小江挂件状态';try{await rpcRequest('ui/message',{role:'user',content:[{type:'text',text:'小江挂件额度摘要：'+text}]});toast('已发送摘要到对话');}catch(_){toast('发送失败');}};
+window.addEventListener('message',function(ev){var msg=ev.data;if(!msg||typeof msg!=='object')return;if(msg.id!==undefined&&pending.has(msg.id)){var e=pending.get(msg.id);pending.delete(msg.id);clearTimeout(e.timer);if(msg.error)e.reject(new Error(msg.error.message||'RPC error'));else e.resolve(msg.result);return;}if(msg.method==='ui/notifications/host-context-changed'&&msg.params&&msg.params.theme){applyTheme(msg.params.theme);return;}if(msg.method==='ui/notifications/tool-result'&&msg.params&&msg.params.structuredContent)hydrate(msg.params.structuredContent);});
+var stateWaitActive=false;
+function applyStateSnapshot(snap){if(!snap||typeof snap!=='object')return;if(Number.isFinite(Number(snap.version)))state.stateVersion=Number(snap.version);if(!snap.changed)return;if(snap.settings||snap.overlay)applyConfigPayload(snap.settings,snap.overlay);if(snap.size)applySizePayload(snap.size);if(Array.isArray(snap.roles))state.roles=snap.roles;if(snap.selectedRole)state.selectedRole=snap.selectedRole;if(Array.isArray(snap.audioGroups)&&snap.audioGroups.length)state.audioGroups=snap.audioGroups;paintControls();paintRoles();window.__xjGlobalOverlayEnabled=state.globalOverlay;}
+async function startStateWaitLoop(){if(stateWaitActive)return;stateWaitActive=true;while(stateWaitActive){try{var snap=await bridgeJson('/xiaojiang/state-wait.json?since='+encodeURIComponent(String(state.stateVersion))+'&timeoutMs=10000');if(snap&&snap.ok)applyStateSnapshot(snap);else await new Promise(function(r){setTimeout(r,800);});}catch(_){await new Promise(function(r){setTimeout(r,1200);});}}}
+async function boot(){if(window.parent&&window.parent!==window){try{var initRes=await rpcRequest('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'小江挂件',version:'1.1.0'},appCapabilities:{}});initialized=true;if(initRes&&initRes.hostContext&&initRes.hostContext.theme)applyTheme(initRes.hostContext.theme);if(initRes&&initRes.hostCapabilities&&initRes.hostCapabilities.message){canSendMessage=true;sendBtn.style.display='';}postRpc({jsonrpc:'2.0',method:'ui/notifications/initialized',params:{}});}catch(_){}}await syncAll(false);window.addEventListener('focus',syncSettingsFast);document.addEventListener('visibilitychange',function(){if(!document.hidden)syncSettingsFast();});startStateWaitLoop();}
+boot();
 })();
 </script>
 </body>

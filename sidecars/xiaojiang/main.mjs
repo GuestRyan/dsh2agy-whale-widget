@@ -1,4 +1,6 @@
+import fs from 'node:fs'
 import http from 'node:http'
+import path from 'node:path'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { createXiaojiangHost, PLUGIN_VERSION } from '../../lib/xiaojiang-host.mjs'
 import { startGlobalXiaojiangOverlay } from '../../lib/xiaojiang-overlay-host.mjs'
@@ -6,6 +8,22 @@ import { startGlobalXiaojiangOverlay } from '../../lib/xiaojiang-overlay-host.mj
 let host = null
 let overlay = null
 let server = null
+let endpointFile = ''
+
+function writeEndpointDescriptor(file, info) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const tmp = `${file}.${process.pid}.tmp`
+  fs.writeFileSync(tmp, JSON.stringify(info, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 })
+  fs.renameSync(tmp, file)
+}
+
+function removeOwnEndpoint(file) {
+  if (!file) return
+  try {
+    const cur = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (cur && cur.pid === process.pid) fs.unlinkSync(file)
+  } catch {}
+}
 
 function authorized(req, url, token) {
   const q = url.searchParams.get('token') || ''
@@ -66,10 +84,21 @@ async function main() {
   })
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const port = server.address().port
+  endpointFile = path.join(host.dataDir, 'sidecar-endpoint.json')
+  writeEndpointDescriptor(endpointFile, {
+    pid: process.pid,
+    port,
+    url: `http://127.0.0.1:${port}`,
+    token,
+    version: PLUGIN_VERSION,
+    updatedAtMs: Date.now(),
+  })
   overlay = startGlobalXiaojiangOverlay({ host, version: PLUGIN_VERSION, role: 'sidecar' })
 }
 
 async function shutdown() {
+  removeOwnEndpoint(endpointFile)
   try { await overlay?.dispose?.({ keepInPage: false }) } catch {}
   try { server?.close?.() } catch {}
   try { host?.dispose?.() } catch {}

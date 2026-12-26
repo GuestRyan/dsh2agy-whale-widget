@@ -1,8 +1,8 @@
 {
   "name": "dsh2agy-xiaojiang",
   "displayName": "小江挂件",
-  "version": "1.0.0",
-  "description": "面向 Google Antigravity 的零依赖桌面悬浮「小江挂件」：5小时与本周额度实时监控、点击强刷（默认 15s 冷却）、今日词元统计、Gemini 模型元素发夹（H/He/C/Ne/Ar）、五帧互动表情、默认/自定义音效与气泡自定义、猫骑江联动皮肤（经 native-panels 事件总线通信），支持无 panel 独立运行。",
+  "version": "1.1.0",
+  "description": "面向 Google Antigravity 的零依赖桌面悬浮「小江挂件」：同心双环 5小时与本周额度监控、点击强刷（默认 15s 冷却）、今日词元统计、Gemini 元素与思维深度信号条发夹、默认皮肤 8 帧互动表情（含思考/托腮/伤心与完成后开心）、00–04 双段内置音效与自定义、双栏实时同步设置面板及猫骑江联动皮肤，支持无 panel 独立运行。",
   "logo": "assets/icon.png",
   "suggestedPrompts": [
     "查看当前 5小时与本周额度及今日词元统计",

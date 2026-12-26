@@ -43,10 +43,10 @@ const snapshotCoord = createSnapshotCoordinator({
   async build({ refresh = false } = {}) {
     const host = await getHost()
     const [balRes, cfgRes, rolesRes, sizeRes, pilot] = await Promise.all([
-      host.invokeRoute({ method: 'GET', url: refresh ? '/xiaojiang/balance.json?refresh=1' : '/xiaojiang/balance.json' }),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/agy-config.json' }),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/roles.json' }),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/size.json' }),
+      invokeHostOrSidecar(host, { method: 'GET', url: refresh ? '/xiaojiang/balance.json?refresh=1' : '/xiaojiang/balance.json' }),
+      invokeHostOrSidecar(host, { method: 'GET', url: '/xiaojiang/agy-config.json' }),
+      invokeHostOrSidecar(host, { method: 'GET', url: '/xiaojiang/roles.json' }),
+      invokeHostOrSidecar(host, { method: 'GET', url: '/xiaojiang/size.json' }),
       host.getPilotDispatchStatus(),
     ])
     const parse = (r) => { try { return JSON.parse(r.bodyText || '{}') } catch { return {} } }
@@ -111,6 +111,80 @@ const TOOLS = [
   },
 ]
 
+function isPidAlive(pid) {
+  const n = Number(pid)
+  if (!Number.isInteger(n) || n <= 0) return false
+  try { process.kill(n, 0); return true } catch (err) { return err?.code === 'EPERM' }
+}
+
+function readSidecarEndpoint(dataDir) {
+  try {
+    const file = path.join(dataDir, 'sidecar-endpoint.json')
+    if (!fs.existsSync(file)) return null
+    const info = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const url = String(info?.url || '').trim().replace(/\/+$/, '')
+    const token = String(info?.token || '').trim()
+    if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || token.length < 16 || !isPidAlive(info?.pid)) return null
+    return { ...info, url, token }
+  } catch {
+    return null
+  }
+}
+
+export function resolveSafeSidecarUrl(rawUrl, epUrl) {
+  const base = String(epUrl || '').trim().replace(/\/+$/, '')
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) return null
+  const rel = String(rawUrl || '/xiaojiang/balance.json').trim()
+  if (!rel.startsWith('/xiaojiang/') || rel.startsWith('//')) return null
+  try {
+    const baseOrigin = new URL(base).origin
+    const target = new URL(rel, base)
+    if (target.origin !== baseOrigin || !target.pathname.startsWith('/xiaojiang/')) return null
+    return target.toString()
+  } catch {
+    return null
+  }
+}
+
+async function forwardToSidecar(dataDir, { method, url, body }) {
+  const ep = readSidecarEndpoint(dataDir)
+  if (!ep) return null
+  const targetUrl = resolveSafeSidecarUrl(url, ep.url)
+  if (!targetUrl) return null
+  const upper = String(method || 'GET').toUpperCase()
+  const timeoutMs = targetUrl.includes('/xiaojiang/state-wait.json') ? 15000 : 8000
+  const init = {
+    method: upper,
+    headers: { Authorization: `Bearer ${ep.token}` },
+    signal: AbortSignal.timeout(timeoutMs),
+  }
+  if (upper !== 'GET' && upper !== 'HEAD' && body !== undefined && body !== null && body !== '') {
+    init.headers['Content-Type'] = 'application/json'
+    init.body = typeof body === 'string' ? body : String(body)
+  }
+  const resp = await fetch(targetUrl, init)
+  const contentType = resp.headers.get('content-type') || 'application/json; charset=utf-8'
+  const isBinary = !/^text\/|application\/json|application\/javascript/i.test(contentType)
+  const headers = { 'content-type': contentType, 'cache-control': 'no-store' }
+  if (resp.status === 204 || resp.status === 304) {
+    return { status: resp.status, headers, isBinary: false, bodyText: '', bodyBase64: '' }
+  }
+  if (isBinary) {
+    const ab = await resp.arrayBuffer()
+    return { status: resp.status, headers, isBinary: true, bodyText: '', bodyBase64: Buffer.from(ab).toString('base64') }
+  }
+  const text = await resp.text()
+  return { status: resp.status, headers, isBinary: false, bodyText: text, bodyBase64: '' }
+}
+
+async function invokeHostOrSidecar(host, { method, url, body }) {
+  try {
+    const forwarded = await forwardToSidecar(host.dataDir, { method, url, body })
+    if (forwarded) return forwarded
+  } catch {}
+  return host.invokeRoute({ method, url, body })
+}
+
 async function handleToolCall(name, args = {}) {
   const host = await getHost()
   if (name === 'xiaojiang_open_widget') {
@@ -121,7 +195,7 @@ async function handleToolCall(name, args = {}) {
     const [quota, tokens, cfg, pilot] = await Promise.all([
       host.getAntigravityQuota({ force }),
       Promise.resolve(host.getTodayTokenUsage({ force })),
-      host.invokeRoute({ method: 'GET', url: '/xiaojiang/agy-config.json' }),
+      invokeHostOrSidecar(host, { method: 'GET', url: '/xiaojiang/agy-config.json' }),
       host.getPilotDispatchStatus(),
     ])
     const cfgJson = JSON.parse(cfg.bodyText || '{}')
@@ -145,7 +219,7 @@ async function handleToolCall(name, args = {}) {
     const method = String(args?.method || 'GET').toUpperCase()
     const isMut = method === 'PUT' || method === 'POST' || method === 'DELETE'
     const exec = async () => {
-      const payload = await host.invokeRoute({ method, url: args?.url || '/xiaojiang/balance.json', body: args?.body || '' })
+      const payload = await invokeHostOrSidecar(host, { method, url: args?.url || '/xiaojiang/balance.json', body: args?.body || '' })
       if (!payload.isBinary && payload.bodyText) payload.bodyText = host.redactSecrets(payload.bodyText)
       return { content: [{ type: 'text', text: payload.isBinary ? '[binary]' : payload.bodyText }], structuredContent: payload }
     }
